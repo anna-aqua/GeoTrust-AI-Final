@@ -1,27 +1,164 @@
+import os
+import shutil
+import subprocess
 import cv2
+import numpy as np
 
-before = cv2.imread("data/before.png")
-after = cv2.imread("data/after.png")
-label = cv2.imread("data/label.png", cv2.IMREAD_GRAYSCALE)
 
-if before is None or after is None or label is None:
-    print("Error loading images.")
-    exit()
+CHANGEFORMER_DIR = r"E:\ChangeFormer"
 
-# Convert before and after images to grayscale
-before_gray = cv2.cvtColor(before, cv2.COLOR_BGR2GRAY)
-after_gray = cv2.cvtColor(after, cv2.COLOR_BGR2GRAY)
 
-# Find absolute difference
-difference = cv2.absdiff(before_gray, after_gray)
+def detect_change(before_path, after_path,output_name="ai_mask.png"):
 
-# Convert difference image into black/white mask
-_, mask = cv2.threshold(difference, 30, 255, cv2.THRESH_BINARY)
+    print("GeoTrust AI detector started")
 
-# Save outputs
-cv2.imwrite("results/difference.png", difference)
-cv2.imwrite("results/basic_mask.png", mask)
+    # --------------------------------
+    # 1. Check input images
+    # --------------------------------
+    if not os.path.exists(before_path):
+        return {
+            "success": False,
+            "error": f"Before image not found: {before_path}"
+        }
 
-print("Basic change detection completed.")
-print("Saved: results/difference.png")
-print("Saved: results/basic_mask.png")
+    if not os.path.exists(after_path):
+        return {
+            "success": False,
+            "error": f"After image not found: {after_path}"
+        }
+
+    # --------------------------------
+    # 2. ChangeFormer paths
+    # --------------------------------
+    cf_a = os.path.join(
+        CHANGEFORMER_DIR,
+        "samples_LEVIR",
+        "A",
+        "my_test.png"
+    )
+
+    cf_b = os.path.join(
+        CHANGEFORMER_DIR,
+        "samples_LEVIR",
+        "B",
+        "my_test.png"
+    )
+
+    cf_prediction = os.path.join(
+        CHANGEFORMER_DIR,
+        "samples_LEVIR",
+        "predict_CD_ChangeFormerV6",
+        "my_test.png"
+    )
+
+    # --------------------------------
+    # 3. Copy images to ChangeFormer
+    # --------------------------------
+    shutil.copy2(before_path, cf_a)
+    shutil.copy2(after_path, cf_b)
+
+    print("Images prepared.")
+    print("Running ChangeFormer AI...")
+
+    # --------------------------------
+    # 4. Run ChangeFormer
+    # --------------------------------
+    python_exe = os.path.join(
+        CHANGEFORMER_DIR,
+        "venv",
+        "Scripts",
+        "python.exe"
+    )
+
+    command = [
+        python_exe,
+        "demo_LEVIR.py",
+        "--gpu_ids", "-1",
+        "--checkpoint_root", "checkpoints"
+    ]
+
+    process = subprocess.run(
+        command,
+        cwd=CHANGEFORMER_DIR,
+        capture_output=True,
+        text=True
+    )
+
+    print(process.stdout)
+
+    if process.returncode != 0:
+        print(process.stderr)
+
+        return {
+            "success": False,
+            "error": "ChangeFormer inference failed"
+        }
+
+    # --------------------------------
+    # 5. Check prediction
+    # --------------------------------
+    if not os.path.exists(cf_prediction):
+        return {
+            "success": False,
+            "error": "AI prediction was not generated"
+        }
+
+    # --------------------------------
+    # 6. Copy prediction to GeoTrust
+    # --------------------------------
+    os.makedirs("results", exist_ok=True)
+
+    output_mask = os.path.join(
+        "results",
+        output_name
+    )
+
+    shutil.copy2(
+        cf_prediction,
+        output_mask
+    )
+
+    # --------------------------------
+    # 7. Calculate changed area
+    # --------------------------------
+    mask = cv2.imread(
+        output_mask,
+        cv2.IMREAD_GRAYSCALE
+    )
+
+    if mask is None:
+        return {
+            "success": False,
+            "error": "Could not read generated AI mask"
+        }
+
+    binary_mask = (mask > 127).astype(np.uint8)
+
+    changed_pixels = np.sum(binary_mask)
+    total_pixels = binary_mask.size
+
+    change_percentage = (
+        changed_pixels / total_pixels
+    ) * 100
+
+    # --------------------------------
+    # 8. Return result
+    # --------------------------------
+    return {
+        "success": True,
+        "mask_path": output_mask,
+        "change_percentage": round(
+            float(change_percentage), 2
+        )
+    }
+
+
+if __name__ == "__main__":
+
+    result = detect_change(
+        "data/before.png",
+        "data/after.png"
+    )
+
+    print("\n----- GEOTRUST RESULT -----")
+    print(result)
