@@ -1,3 +1,4 @@
+import re
 import os
 import shutil
 import subprocess
@@ -94,6 +95,22 @@ def detect_change(before_path, after_path,output_name="ai_mask.png"):
             "error": "ChangeFormer inference failed"
         }
 
+        # --------------------------------
+    # Extract ChangeFormer confidence
+    # --------------------------------
+
+    confidence_match = re.search(
+        r"GEOTRUST_CONFIDENCE:\s*([0-9.]+)",
+        process.stdout
+    )
+
+    if confidence_match:
+        confidence = float(
+            confidence_match.group(1)
+        )
+    else:
+        confidence = None
+
     # --------------------------------
     # 5. Check prediction
     # --------------------------------
@@ -149,7 +166,8 @@ def detect_change(before_path, after_path,output_name="ai_mask.png"):
         "mask_path": output_mask,
         "change_percentage": round(
             float(change_percentage), 2
-        )
+        ),
+        "confidence":confidence
     }
 
 

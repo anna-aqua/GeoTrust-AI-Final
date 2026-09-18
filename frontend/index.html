@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GeoTrust AI</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <div class="container">
+
+        <h1>GeoTrust AI</h1>
+
+        <p class="subtitle">
+            Evidence-Driven Multi-Temporal Satellite Change Intelligence
+        </p>
+
+        <button id="analyzeButton">
+            RUN GEOTRUST ANALYSIS
+        </button>
+
+        <p id="loadingMessage"></p>
+
+        <div class="score-card">
+            <h2>GeoTrust Score</h2>
+
+            <div id="score">--</div>
+
+            <div id="status">
+                Loading...
+            </div>
+        </div>
+
+
+        <div class="details">
+
+            <div class="card">
+                <h3>First Appearance</h3>
+                <p id="firstAppearance">--</p>
+            </div>
+
+            <div class="card">
+                <h3>Persistence</h3>
+                <p id="persistence">--</p>
+            </div>
+
+            <div class="card">
+                <h3>Model Confidence</h3>
+                <p id="confidence">--</p>
+            </div>
+
+            <div class="card">
+                <h3>Spatial Consistency</h3>
+                <p id="spatial">--</p>
+            </div>
+
+            <div class="card">
+                <h3>Image Quality</h3>
+                <p id="quality">--</p>
+            </div>
+
+        </div>
+
+
+        <h2>Change Timeline</h2>
+
+        <div
+            id="timeline"
+            class="timeline"
+        ></div>
+
+    </div>
+
+
+    <script src="script.js?v=2"></script>
+
+</body>
+</html>

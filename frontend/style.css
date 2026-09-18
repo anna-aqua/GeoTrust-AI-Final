@@ -1,0 +1,126 @@
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #0b1220;
+    color: white;
+}
+
+.container {
+    max-width: 1100px;
+    margin: auto;
+    padding: 40px 20px;
+}
+
+h1 {
+    font-size: 42px;
+    margin-bottom: 5px;
+}
+
+.subtitle {
+    color: #9ca3af;
+    margin-bottom: 40px;
+}
+
+.score-card {
+    background: #111827;
+    border: 1px solid #1f2937;
+    border-radius: 16px;
+    padding: 30px;
+    margin-bottom: 30px;
+}
+
+#score {
+    font-size: 60px;
+    font-weight: bold;
+    margin: 10px 0;
+}
+
+#status {
+    font-size: 22px;
+    font-weight: bold;
+}
+
+.details {
+    display: grid;
+
+    grid-template-columns:
+        repeat(
+            auto-fit,
+            minmax(180px, 1fr)
+        );
+
+    gap: 15px;
+    margin-bottom: 40px;
+}
+
+.card {
+    background: #111827;
+    border: 1px solid #1f2937;
+    border-radius: 12px;
+    padding: 20px;
+}
+
+.card h3 {
+    color: #9ca3af;
+    font-size: 14px;
+}
+
+.card p {
+    font-size: 24px;
+    font-weight: bold;
+}
+
+.timeline {
+    display: flex;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+.timeline-item {
+    flex: 1;
+    min-width: 150px;
+
+    background: #111827;
+
+    border: 1px solid #1f2937;
+
+    border-radius: 12px;
+
+    padding: 20px;
+}
+
+.timeline-item h3 {
+    font-size: 24px;
+    margin-bottom: 10px;
+}
+
+.timeline-item p {
+    color: #9ca3af;
+    font-weight: bold;
+}
+#analyzeButton {
+    background: #2563eb;
+    color: white;
+
+    border: none;
+    border-radius: 8px;
+
+    padding: 14px 22px;
+
+    font-size: 15px;
+    font-weight: bold;
+
+    cursor: pointer;
+
+    margin-bottom: 10px;
+}
+
+#analyzeButton:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+#loadingMessage {
+    color: #9ca3af;
+    margin-bottom: 30px;
+}
