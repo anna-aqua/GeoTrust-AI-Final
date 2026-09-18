@@ -1,3 +1,4 @@
+import threading
 import os
 import re
 import shutil
@@ -12,6 +13,7 @@ import numpy as np
 # -----------------------------------------
 
 CHANGEFORMER_DIR = r"E:\ChangeFormer"
+CHANGEFORMER_LOCK = threading.Lock()
 
 
 def detect_change(
@@ -20,7 +22,21 @@ def detect_change(
     output_name="ai_mask.png",
     output_dir="results"
 ):
+    with CHANGEFORMER_LOCK:
+        return _detect_change_locked(
+            before_path,
+            after_path,
+            output_name,
+            output_dir
+        )
 
+
+def _detect_change_locked(
+    before_path,
+    after_path,
+    output_name="ai_mask.png",
+    output_dir="results"
+):
     print("GeoTrust AI detector started")
 
     # --------------------------------
