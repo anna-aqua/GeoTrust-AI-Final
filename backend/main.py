@@ -1,3 +1,4 @@
+import uuid
 import os
 import shutil
 from fastapi import FastAPI, UploadFile, File, HTTPException
@@ -39,7 +40,17 @@ def analyze_images(
     t3: UploadFile = File(...),
     t4: UploadFile = File(...)
 ):
+    analysis_id = str(uuid.uuid4())
 
+    analysis_dir = os.path.join(
+        UPLOAD_DIR,
+        analysis_id
+    )
+
+    os.makedirs(
+        analysis_dir,
+        exist_ok=True
+    )
     files = {
         "t1": t1,
         "t2": t2,
@@ -67,7 +78,7 @@ def analyze_images(
             )
 
         path = os.path.join(
-            UPLOAD_DIR,
+            analysis_dir,
             f"{label}{extension}"
         )
 
@@ -84,7 +95,10 @@ def analyze_images(
         saved_paths["t1"],
         saved_paths["t2"],
         saved_paths["t3"],
-        saved_paths["t4"]
+        saved_paths["t4"],
+        analysis_id = analysis_id
     )
+
+    
 
     return result

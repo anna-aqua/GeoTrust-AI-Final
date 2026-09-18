@@ -1,5 +1,6 @@
 import sys
 import os
+import uuid
 import cv2
 import numpy as np
 
@@ -22,8 +23,31 @@ def run_geotrust_analysis(
     t1_path="data/t1.png",
     t2_path="data/t2.png",
     t3_path="data/t3.png",
-    t4_path="data/t4.png"
- ):
+    t4_path="data/t4.png",
+    analysis_id=None
+):
+
+    # -----------------------------------------
+    # Create analysis ID if one wasn't supplied
+    # -----------------------------------------
+
+    if analysis_id is None:
+        analysis_id = str(uuid.uuid4())
+
+    # Each analysis gets its own results folder
+    result_dir = os.path.join(
+        "results",
+        analysis_id
+    )
+
+    os.makedirs(
+        result_dir,
+        exist_ok=True
+    )
+
+    # -----------------------------------------
+    # T1 is the baseline
+    # -----------------------------------------
 
     baseline = t1_path
 
@@ -31,59 +55,92 @@ def run_geotrust_analysis(
         ("T2", t2_path, "t2_mask.png"),
         ("T3", t3_path, "t3_mask.png"),
         ("T4", t4_path, "t4_mask.png")
-        ]
+    ]
 
     results = {}
 
-    # -----------------------------
+    # -----------------------------------------
     # Run ChangeFormer
-    # -----------------------------
+    # -----------------------------------------
 
     for time_label, image_path, mask_name in comparisons:
 
         result = detect_change(
             baseline,
             image_path,
-            output_name=mask_name
+            output_name=mask_name,
+            output_dir=result_dir
         )
+
+        if not result.get("success"):
+            raise RuntimeError(
+                f"{time_label} analysis failed: "
+                f"{result.get('error', 'Unknown error')}"
+            )
 
         results[time_label] = result
 
-    # -----------------------------
+    # -----------------------------------------
+    # Mask paths
+    # -----------------------------------------
+
+    t1_mask_path = os.path.join(
+        result_dir,
+        "t1_mask.png"
+    )
+
+    t2_mask_path = os.path.join(
+        result_dir,
+        "t2_mask.png"
+    )
+
+    t3_mask_path = os.path.join(
+        result_dir,
+        "t3_mask.png"
+    )
+
+    t4_mask_path = os.path.join(
+        result_dir,
+        "t4_mask.png"
+    )
+
+    # -----------------------------------------
     # Create T1 baseline mask
-    # -----------------------------
+    # -----------------------------------------
 
     sample_mask = cv2.imread(
-        "results/t2_mask.png",
+        t2_mask_path,
         cv2.IMREAD_GRAYSCALE
     )
 
     if sample_mask is None:
         raise FileNotFoundError(
-            "Could not read results/t2_mask.png"
+            f"Could not read mask: {t2_mask_path}"
         )
 
-    t1_mask = np.zeros_like(sample_mask)
+    t1_mask = np.zeros_like(
+        sample_mask
+    )
 
     cv2.imwrite(
-        "results/t1_mask.png",
+        t1_mask_path,
         t1_mask
     )
 
-    # -----------------------------
+    # -----------------------------------------
     # Temporal Verification
-    # -----------------------------
+    # -----------------------------------------
 
     timeline_result = analyze_timeline([
-        "results/t1_mask.png",
-        "results/t2_mask.png",
-        "results/t3_mask.png",
-        "results/t4_mask.png"
+        t1_mask_path,
+        t2_mask_path,
+        t3_mask_path,
+        t4_mask_path
     ])
 
-    # -----------------------------
+    # -----------------------------------------
     # Model Confidence
-    # -----------------------------
+    # -----------------------------------------
 
     confidence_values = []
 
@@ -98,6 +155,8 @@ def run_geotrust_analysis(
             "confidence"
         )
 
+        # Only use confidence from observations
+        # where actual change was detected.
         if (
             change_percentage > 0.1
             and confidence is not None
@@ -107,33 +166,36 @@ def run_geotrust_analysis(
             )
 
     if confidence_values:
+
         confidence_score = round(
             sum(confidence_values)
             / len(confidence_values),
             2
         )
+
     else:
+
         confidence_score = 0.0
 
-    # -----------------------------
+    # -----------------------------------------
     # Spatial Consistency
-    # -----------------------------
+    # -----------------------------------------
 
     spatial_score = calculate_spatial_consistency(
-        "results/t3_mask.png",
-        "results/t4_mask.png"
+        t3_mask_path,
+        t4_mask_path
     )
 
-    # -----------------------------
+    # -----------------------------------------
     # Image Quality
-    # -----------------------------
+    # -----------------------------------------
 
     quality_scores = [
-    calculate_image_quality(t1_path),
-    calculate_image_quality(t2_path),
-    calculate_image_quality(t3_path),
-    calculate_image_quality(t4_path)
- ]
+        calculate_image_quality(t1_path),
+        calculate_image_quality(t2_path),
+        calculate_image_quality(t3_path),
+        calculate_image_quality(t4_path)
+    ]
 
     quality_score = round(
         sum(quality_scores)
@@ -141,9 +203,9 @@ def run_geotrust_analysis(
         2
     )
 
-    # -----------------------------
+    # -----------------------------------------
     # GeoTrust Score
-    # -----------------------------
+    # -----------------------------------------
 
     trust_result = calculate_trust_score(
         persistence=timeline_result[
@@ -154,11 +216,14 @@ def run_geotrust_analysis(
         spatial_consistency=spatial_score
     )
 
-    # -----------------------------
+    # -----------------------------------------
     # Final JSON-ready result
-    # -----------------------------
+    # -----------------------------------------
 
     final_result = {
+
+        "analysis_id":
+            analysis_id,
 
         "first_appearance":
             timeline_result[
@@ -192,18 +257,27 @@ def run_geotrust_analysis(
         "timeline":
             timeline_result[
                 "timeline"
-            ]
+            ],
+
+        # Useful later for the dashboard
+        "masks": {
+            "t1": t1_mask_path,
+            "t2": t2_mask_path,
+            "t3": t3_mask_path,
+            "t4": t4_mask_path
+        }
     }
 
     return final_result
 
 
-# Allows manual terminal testing
+# -----------------------------------------
+# Manual terminal testing
+# -----------------------------------------
+
 if __name__ == "__main__":
 
-    print(
-        "\n===== GEOTRUST ANALYSIS ====="
-    )
+    print("\n===== GEOTRUST ANALYSIS =====")
 
     result = run_geotrust_analysis()
 
