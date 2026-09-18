@@ -194,18 +194,6 @@ def analyze_images(
         saved_paths["t4"],
         analysis_id=analysis_id
     )
-    
-    # -------------------------------------
-    # Run GeoTrust AI pipeline
-    # -------------------------------------
-
-    result = run_geotrust_analysis(
-        saved_paths["t1"],
-        saved_paths["t2"],
-        saved_paths["t3"],
-        saved_paths["t4"],
-        analysis_id=analysis_id
-    )
 
     # -------------------------------------
     # Browser-accessible uploaded images
