@@ -1,3 +1,4 @@
+from fastapi.staticfiles import StaticFiles
 import uuid
 import os
 import shutil
@@ -8,6 +9,18 @@ from temporal.run_timeline import run_geotrust_analysis
 
 
 app = FastAPI()
+
+app.mount(
+    "/results",
+    StaticFiles(directory="results"),
+    name="results"
+)
+
+app.mount(
+    "/uploads",
+    StaticFiles(directory="uploads"),
+    name="uploads"
+)
 
 app.add_middleware(
     CORSMiddleware,
