@@ -1,7 +1,8 @@
-
+import json
 import os
 import shutil
 import uuid
+
 import cv2
 
 from fastapi import FastAPI, UploadFile, File, HTTPException
@@ -12,7 +13,7 @@ from temporal.run_timeline import run_geotrust_analysis
 
 
 # -----------------------------------------
-# FastAPI application
+# Image validation
 # -----------------------------------------
 
 def validate_images(saved_paths):
@@ -31,7 +32,7 @@ def validate_images(saved_paths):
 
         images[label] = image
 
-    # Use T1 as reference
+    # Use T1 as reference dimensions
     reference_shape = images["t1"].shape[:2]
 
     for label, image in images.items():
@@ -48,7 +49,15 @@ def validate_images(saved_paths):
 
     return True
 
-app = FastAPI()
+
+# -----------------------------------------
+# FastAPI application
+# -----------------------------------------
+
+app = FastAPI(
+    title="GeoTrust AI API",
+    version="1.0"
+)
 
 
 # -----------------------------------------
@@ -58,24 +67,36 @@ app = FastAPI()
 UPLOAD_DIR = "uploads"
 RESULTS_DIR = "results"
 
-os.makedirs(UPLOAD_DIR, exist_ok=True)
-os.makedirs(RESULTS_DIR, exist_ok=True)
+os.makedirs(
+    UPLOAD_DIR,
+    exist_ok=True
+)
+
+os.makedirs(
+    RESULTS_DIR,
+    exist_ok=True
+)
 
 
 # -----------------------------------------
-# Serve uploaded images and AI masks
+# Serve uploaded images
+# -----------------------------------------
+
+app.mount(
+    "/uploads",
+    StaticFiles(directory=UPLOAD_DIR),
+    name="uploads"
+)
+
+
+# -----------------------------------------
+# Serve ChangeFormer results
 # -----------------------------------------
 
 app.mount(
     "/results",
     StaticFiles(directory=RESULTS_DIR),
     name="results"
-)
-
-app.mount(
-    "/uploads",
-    StaticFiles(directory=UPLOAD_DIR),
-    name="uploads"
 )
 
 
@@ -105,7 +126,7 @@ def home():
 
 
 # -----------------------------------------
-# GeoTrust analysis endpoint
+# Run new GeoTrust analysis
 # -----------------------------------------
 
 @app.post("/analysis")
@@ -117,7 +138,7 @@ def analyze_images(
 ):
 
     # -------------------------------------
-    # Create unique analysis
+    # Create unique analysis ID
     # -------------------------------------
 
     analysis_id = str(uuid.uuid4())
@@ -159,7 +180,9 @@ def analyze_images(
         ]:
             raise HTTPException(
                 status_code=400,
-                detail=f"{label} must be PNG or JPEG"
+                detail=(
+                    f"{label.upper()} must be PNG or JPEG"
+                )
             )
 
         path = os.path.join(
@@ -167,7 +190,10 @@ def analyze_images(
             f"{label}{extension}"
         )
 
-        with open(path, "wb") as buffer:
+        with open(
+            path,
+            "wb"
+        ) as buffer:
 
             shutil.copyfileobj(
                 uploaded_file.file,
@@ -177,11 +203,13 @@ def analyze_images(
         saved_paths[label] = path
         extensions[label] = extension
 
-        # -------------------------------------
+    # -------------------------------------
     # Validate uploaded imagery
     # -------------------------------------
 
-    validate_images(saved_paths)
+    validate_images(
+        saved_paths
+    )
 
     # -------------------------------------
     # Run GeoTrust AI pipeline
@@ -200,21 +228,129 @@ def analyze_images(
     # -------------------------------------
 
     result["images"] = {
-        "t1": f"/uploads/{analysis_id}/t1{extensions['t1']}",
-        "t2": f"/uploads/{analysis_id}/t2{extensions['t2']}",
-        "t3": f"/uploads/{analysis_id}/t3{extensions['t3']}",
-        "t4": f"/uploads/{analysis_id}/t4{extensions['t4']}"
+        "t1": (
+            f"/uploads/{analysis_id}/"
+            f"t1{extensions['t1']}"
+        ),
+        "t2": (
+            f"/uploads/{analysis_id}/"
+            f"t2{extensions['t2']}"
+        ),
+        "t3": (
+            f"/uploads/{analysis_id}/"
+            f"t3{extensions['t3']}"
+        ),
+        "t4": (
+            f"/uploads/{analysis_id}/"
+            f"t4{extensions['t4']}"
+        )
     }
 
     # -------------------------------------
-    # Browser-accessible ChangeFormer masks
+    # Browser-accessible AI masks
     # -------------------------------------
 
     result["mask_urls"] = {
-        "t1": f"/results/{analysis_id}/t1_mask.png",
-        "t2": f"/results/{analysis_id}/t2_mask.png",
-        "t3": f"/results/{analysis_id}/t3_mask.png",
-        "t4": f"/results/{analysis_id}/t4_mask.png"
+        "t1": (
+            f"/results/{analysis_id}/"
+            "t1_mask.png"
+        ),
+        "t2": (
+            f"/results/{analysis_id}/"
+            "t2_mask.png"
+        ),
+        "t3": (
+            f"/results/{analysis_id}/"
+            "t3_mask.png"
+        ),
+        "t4": (
+            f"/results/{analysis_id}/"
+            "t4_mask.png"
+        )
     }
+
+    # -------------------------------------
+    # Save analysis result
+    # -------------------------------------
+
+    result_dir = os.path.join(
+        RESULTS_DIR,
+        analysis_id
+    )
+
+    os.makedirs(
+        result_dir,
+        exist_ok=True
+    )
+
+    result_file = os.path.join(
+        result_dir,
+        "result.json"
+    )
+
+    with open(
+        result_file,
+        "w",
+        encoding="utf-8"
+    ) as file:
+
+        json.dump(
+            result,
+            file,
+            indent=4
+        )
+
+    return result
+
+
+# -----------------------------------------
+# Retrieve previous GeoTrust analysis
+# -----------------------------------------
+
+@app.get("/analysis/{analysis_id}")
+def get_analysis(
+    analysis_id: str
+):
+
+    result_file = os.path.join(
+        RESULTS_DIR,
+        analysis_id,
+        "result.json"
+    )
+
+    # -------------------------------------
+    # Check whether analysis exists
+    # -------------------------------------
+
+    if not os.path.exists(
+        result_file
+    ):
+        raise HTTPException(
+            status_code=404,
+            detail="Analysis not found"
+        )
+
+    # -------------------------------------
+    # Load stored analysis
+    # -------------------------------------
+
+    try:
+
+        with open(
+            result_file,
+            "r",
+            encoding="utf-8"
+        ) as file:
+
+            result = json.load(
+                file
+            )
+
+    except (OSError, json.JSONDecodeError):
+
+        raise HTTPException(
+            status_code=500,
+            detail="Could not read saved analysis"
+        )
 
     return result
