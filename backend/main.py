@@ -1,4 +1,6 @@
-from fastapi import FastAPI
+import os
+import shutil
+from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from temporal.run_timeline import run_geotrust_analysis
@@ -15,6 +17,14 @@ app.add_middleware(
 )
 
 
+UPLOAD_DIR = "uploads"
+
+os.makedirs(
+    UPLOAD_DIR,
+    exist_ok=True
+)
+
+
 @app.get("/")
 def home():
     return {
@@ -22,6 +32,59 @@ def home():
     }
 
 
-@app.get("/analysis")
-def get_analysis():
-    return run_geotrust_analysis()
+@app.post("/analysis")
+def analyze_images(
+    t1: UploadFile = File(...),
+    t2: UploadFile = File(...),
+    t3: UploadFile = File(...),
+    t4: UploadFile = File(...)
+):
+
+    files = {
+        "t1": t1,
+        "t2": t2,
+        "t3": t3,
+        "t4": t4
+    }
+
+    saved_paths = {}
+
+    # Save uploaded images
+    for label, uploaded_file in files.items():
+
+        extension = os.path.splitext(
+            uploaded_file.filename or ""
+        )[1].lower()
+
+        if extension not in [
+            ".png",
+            ".jpg",
+            ".jpeg"
+        ]:
+            raise HTTPException(
+                status_code=400,
+                detail=f"{label} must be PNG or JPEG"
+            )
+
+        path = os.path.join(
+            UPLOAD_DIR,
+            f"{label}{extension}"
+        )
+
+        with open(path, "wb") as buffer:
+            shutil.copyfileobj(
+                uploaded_file.file,
+                buffer
+            )
+
+        saved_paths[label] = path
+
+    # Run real GeoTrust pipeline
+    result = run_geotrust_analysis(
+        saved_paths["t1"],
+        saved_paths["t2"],
+        saved_paths["t3"],
+        saved_paths["t4"]
+    )
+
+    return result

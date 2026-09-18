@@ -18,15 +18,20 @@ from temporal.trust_score import (
 )
 
 
-def run_geotrust_analysis():
+def run_geotrust_analysis(
+    t1_path="data/t1.png",
+    t2_path="data/t2.png",
+    t3_path="data/t3.png",
+    t4_path="data/t4.png"
+ ):
 
-    baseline = "data/t1.png"
+    baseline = t1_path
 
     comparisons = [
-        ("T2", "data/t2.png", "t2_mask.png"),
-        ("T3", "data/t3.png", "t3_mask.png"),
-        ("T4", "data/t4.png", "t4_mask.png")
-    ]
+        ("T2", t2_path, "t2_mask.png"),
+        ("T3", t3_path, "t3_mask.png"),
+        ("T4", t4_path, "t4_mask.png")
+        ]
 
     results = {}
 
@@ -124,11 +129,11 @@ def run_geotrust_analysis():
     # -----------------------------
 
     quality_scores = [
-        calculate_image_quality("data/t1.png"),
-        calculate_image_quality("data/t2.png"),
-        calculate_image_quality("data/t3.png"),
-        calculate_image_quality("data/t4.png")
-    ]
+    calculate_image_quality(t1_path),
+    calculate_image_quality(t2_path),
+    calculate_image_quality(t3_path),
+    calculate_image_quality(t4_path)
+ ]
 
     quality_score = round(
         sum(quality_scores)
