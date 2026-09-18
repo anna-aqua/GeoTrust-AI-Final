@@ -2,6 +2,7 @@
 import os
 import shutil
 import uuid
+import cv2
 
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,6 +14,39 @@ from temporal.run_timeline import run_geotrust_analysis
 # -----------------------------------------
 # FastAPI application
 # -----------------------------------------
+
+def validate_images(saved_paths):
+
+    images = {}
+
+    for label, path in saved_paths.items():
+
+        image = cv2.imread(path)
+
+        if image is None:
+            raise HTTPException(
+                status_code=400,
+                detail=f"{label.upper()} is not a valid readable image"
+            )
+
+        images[label] = image
+
+    # Use T1 as reference
+    reference_shape = images["t1"].shape[:2]
+
+    for label, image in images.items():
+
+        if image.shape[:2] != reference_shape:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"{label.upper()} dimensions do not match T1. "
+                    f"T1={reference_shape}, "
+                    f"{label.upper()}={image.shape[:2]}"
+                )
+            )
+
+    return True
 
 app = FastAPI()
 
@@ -143,6 +177,24 @@ def analyze_images(
         saved_paths[label] = path
         extensions[label] = extension
 
+        # -------------------------------------
+    # Validate uploaded imagery
+    # -------------------------------------
+
+    validate_images(saved_paths)
+
+    # -------------------------------------
+    # Run GeoTrust AI pipeline
+    # -------------------------------------
+
+    result = run_geotrust_analysis(
+        saved_paths["t1"],
+        saved_paths["t2"],
+        saved_paths["t3"],
+        saved_paths["t4"],
+        analysis_id=analysis_id
+    )
+    
     # -------------------------------------
     # Run GeoTrust AI pipeline
     # -------------------------------------
