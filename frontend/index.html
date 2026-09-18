@@ -1,81 +1,292 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GeoTrust AI</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <link rel="stylesheet" href="style.css">
+<title>GeoTrust AI</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="style.css">
 </head>
 
 <body>
 
-    <div class="container">
+<div class="background-grid"></div>
 
-        <h1>GeoTrust AI</h1>
+<div class="container">
 
-        <p class="subtitle">
-            Evidence-Driven Multi-Temporal Satellite Change Intelligence
-        </p>
+<header class="hero">
 
-        <button id="analyzeButton">
-            RUN GEOTRUST ANALYSIS
-        </button>
+<div class="badge">
+Smart India Hackathon 2026 • GeoSpatial Intelligence Platform
+</div>
 
-        <p id="loadingMessage"></p>
+<h1>GeoTrust AI</h1>
 
-        <div class="score-card">
-            <h2>GeoTrust Score</h2>
+<p class="subtitle">
+Evidence-Driven Multi-Temporal Satellite Change Intelligence
+</p>
 
-            <div id="score">--</div>
+</header>
 
-            <div id="status">
-                Loading...
-            </div>
-        </div>
+<section class="glass">
 
+<h2>Upload Multi-Temporal Images</h2>
 
-        <div class="details">
+<p class="upload-text">
+Upload four satellite images representing different time periods.
+</p>
 
-            <div class="card">
-                <h3>First Appearance</h3>
-                <p id="firstAppearance">--</p>
-            </div>
+<div class="upload-grid">
 
-            <div class="card">
-                <h3>Persistence</h3>
-                <p id="persistence">--</p>
-            </div>
+<label class="upload-card">
+<span>T1 • Baseline</span>
+<input type="file" id="t1" accept="image/*">
+</label>
 
-            <div class="card">
-                <h3>Model Confidence</h3>
-                <p id="confidence">--</p>
-            </div>
+<label class="upload-card">
+<span>T2</span>
+<input type="file" id="t2" accept="image/*">
+</label>
 
-            <div class="card">
-                <h3>Spatial Consistency</h3>
-                <p id="spatial">--</p>
-            </div>
+<label class="upload-card">
+<span>T3</span>
+<input type="file" id="t3" accept="image/*">
+</label>
 
-            <div class="card">
-                <h3>Image Quality</h3>
-                <p id="quality">--</p>
-            </div>
+<label class="upload-card">
+<span>T4</span>
+<input type="file" id="t4" accept="image/*">
+</label>
 
-        </div>
+</div>
 
+</section>
 
-        <h2>Change Timeline</h2>
+<div class="button-area">
 
-        <div
-            id="timeline"
-            class="timeline"
-        ></div>
+<button id="analyzeButton">
+🚀 RUN GEOTRUST ANALYSIS
+</button>
 
-    </div>
+<p id="loadingMessage"></p>
 
+</div>
 
-    <script src="script.js?v=2"></script>
+<section class="glass">
+
+<h2>GeoTrust Confidence Report</h2>
+
+<div class="score-circle">
+
+<svg width="220" height="220">
+
+<circle cx="110" cy="110" r="90"></circle>
+
+<circle id="progressCircle" cx="110" cy="110" r="90"></circle>
+
+</svg>
+
+<div class="score-text">
+
+<div id="score">--</div>
+
+<small>GeoTrust Score</small>
+
+</div>
+
+</div>
+
+<div id="status" class="status-badge">
+Waiting...
+</div>
+
+</section>
+
+<section class="glass">
+
+<h2>Analysis Metrics</h2>
+
+<div class="details">
+
+<div class="card">
+<h3>First Appearance</h3>
+<p id="firstAppearance">--</p>
+</div>
+
+<div class="card">
+<h3>Persistence</h3>
+<p id="persistence">--</p>
+</div>
+
+<div class="card">
+<h3>Model Confidence</h3>
+<p id="confidence">--</p>
+</div>
+
+<div class="card">
+<h3>Spatial Consistency</h3>
+<p id="spatial">--</p>
+</div>
+
+<div class="card">
+<h3>Image Quality</h3>
+<p id="quality">--</p>
+</div>
+
+</div>
+
+</section>
+
+<section class="glass">
+
+<h2>Before vs Latest Comparison</h2>
+
+<p class="compare-subtitle">
+Drag the slider to compare T1 with T4.
+</p>
+
+<div id="comparisonContainer" class="comparison-container">
+
+<img id="afterImage" class="compare-image" alt="Latest">
+
+<div id="beforeWrapper" class="before-wrapper">
+
+<img id="beforeImage" class="compare-image" alt="Baseline">
+
+</div>
+
+<div id="sliderHandle" class="slider-handle"></div>
+
+<span class="label before-label">T1</span>
+
+<span class="label after-label">T4</span>
+
+</div>
+
+</section>
+
+<section class="glass">
+
+<h2>AI Change Detection Overlay</h2>
+
+<p class="compare-subtitle">
+Adjust the AI mask opacity to inspect detected changes.
+</p>
+
+<div id="overlayContainer" class="overlay-container">
+
+<img id="overlayBase" class="overlay-image" alt="Satellite">
+
+<img id="overlayMask" class="overlay-image overlay-mask" alt="AI Mask">
+
+</div>
+
+<div class="overlay-controls">
+
+<span>Mask Opacity</span>
+
+<input type="range" id="opacitySlider" min="0" max="100" value="70">
+
+<span id="opacityValue">70%</span>
+
+</div>
+
+</section>
+
+<section class="glass">
+
+<h2>Satellite Timeline Gallery</h2>
+
+<div class="gallery-grid">
+
+<div class="gallery-card">
+<h3>T1</h3>
+<img id="galleryT1" class="gallery-image" alt="T1">
+</div>
+
+<div class="gallery-card">
+<h3>T2</h3>
+<img id="galleryT2" class="gallery-image" alt="T2">
+</div>
+
+<div class="gallery-card">
+<h3>T3</h3>
+<img id="galleryT3" class="gallery-image" alt="T3">
+</div>
+
+<div class="gallery-card">
+<h3>T4</h3>
+<img id="galleryT4" class="gallery-image" alt="T4">
+</div>
+
+</div>
+
+</section>
+
+<section class="glass">
+
+<h2>AI Change Mask Gallery</h2>
+
+<div class="gallery-grid">
+
+<div class="gallery-card">
+<h3>T1 Mask</h3>
+<img id="maskT1" class="gallery-image" alt="T1 Mask">
+</div>
+
+<div class="gallery-card">
+<h3>T2 Mask</h3>
+<img id="maskT2" class="gallery-image" alt="T2 Mask">
+</div>
+
+<div class="gallery-card">
+<h3>T3 Mask</h3>
+<img id="maskT3" class="gallery-image" alt="T3 Mask">
+</div>
+
+<div class="gallery-card">
+<h3>T4 Mask</h3>
+<img id="maskT4" class="gallery-image" alt="T4 Mask">
+</div>
+
+</div>
+
+</section>
+
+<section class="glass">
+
+<h2>Change Timeline</h2>
+
+<div id="timeline" class="timeline"></div>
+
+</section>
+
+<section class="glass">
+
+<h2>AI Decision Summary</h2>
+
+<p class="explanation">
+GeoTrust verifies satellite changes using AI-based change detection,
+temporal persistence,
+spatial consistency,
+and image quality assessment.
+</p>
+
+</section>
+
+</div>
+
+<footer>
+GeoTrust AI • Smart India Hackathon 2026
+</footer>
+
+<script src="script.js?v=30"></script>
 
 </body>
 </html>
