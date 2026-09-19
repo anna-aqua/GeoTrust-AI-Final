@@ -302,6 +302,91 @@ def analyze_images(
 
     return result
 
+# -----------------------------------------
+# List all saved GeoTrust analyses
+# -----------------------------------------
+
+@app.get("/analyses")
+def list_analyses():
+
+    analyses = []
+
+    if not os.path.exists(RESULTS_DIR):
+        return {
+            "count": 0,
+            "analyses": []
+        }
+
+    for analysis_id in os.listdir(RESULTS_DIR):
+
+        analysis_dir = os.path.join(
+            RESULTS_DIR,
+            analysis_id
+        )
+
+        result_file = os.path.join(
+            analysis_dir,
+            "result.json"
+        )
+
+        if not os.path.isfile(result_file):
+            continue
+
+        try:
+            with open(
+                result_file,
+                "r",
+                encoding="utf-8"
+            ) as file:
+                result = json.load(file)
+
+            analyses.append({
+                "analysis_id": result.get(
+                    "analysis_id",
+                    analysis_id
+                ),
+                "geotrust_score": result.get(
+                    "geotrust_score"
+                ),
+                "status": result.get(
+                    "status"
+                ),
+                "first_appearance": result.get(
+                    "first_appearance"
+                ),
+                "persistence": result.get(
+                    "persistence"
+                ),
+                "model_confidence": result.get(
+                    "model_confidence"
+                ),
+                "image_quality": result.get(
+                    "image_quality"
+                ),
+                "spatial_consistency": result.get(
+                    "spatial_consistency"
+                )
+            })
+
+        except (OSError, json.JSONDecodeError):
+            continue
+
+    # Newest analysis first
+    analyses.sort(
+        key=lambda item: os.path.getmtime(
+            os.path.join(
+                RESULTS_DIR,
+                item["analysis_id"],
+                "result.json"
+            )
+        ),
+        reverse=True
+    )
+
+    return {
+        "count": len(analyses),
+        "analyses": analyses
+    }
 
 # -----------------------------------------
 # Retrieve previous GeoTrust analysis
