@@ -19,9 +19,9 @@ from temporal.trust_score import (
 )
 
 
-# -----------------------------------------
-# Create visual change overlay
-# -----------------------------------------
+# =========================================================
+# CREATE VISUAL CHANGE OVERLAY
+# =========================================================
 
 def create_change_overlay(
     image_path,
@@ -52,23 +52,24 @@ def create_change_overlay(
 
     # Ensure mask and image have matching dimensions
     if mask.shape[:2] != image.shape[:2]:
+
         mask = cv2.resize(
             mask,
             (image.shape[1], image.shape[0]),
             interpolation=cv2.INTER_NEAREST
         )
 
-    # ChangeFormer change pixels
+    # Pixels detected as change by ChangeFormer
     changed = mask > 127
 
     # Copy original image
     overlay = image.copy()
 
-    # Highlight detected regions in red
-    # OpenCV uses BGR, so red = (0, 0, 255)
+    # OpenCV uses BGR
+    # Red = (0, 0, 255)
     overlay[changed] = (0, 0, 255)
 
-    # Blend original image and highlight
+    # Blend highlighted image with original
     result = cv2.addWeighted(
         image,
         0.65,
@@ -90,9 +91,9 @@ def create_change_overlay(
     return output_path
 
 
-# -----------------------------------------
-# Main GeoTrust analysis
-# -----------------------------------------
+# =========================================================
+# MAIN GEOTRUST ANALYSIS PIPELINE
+# =========================================================
 
 def run_geotrust_analysis(
     t1_path="data/t1.png",
@@ -102,16 +103,16 @@ def run_geotrust_analysis(
     analysis_id=None
 ):
 
-    # -----------------------------------------
-    # Create analysis ID
-    # -----------------------------------------
+    # -----------------------------------------------------
+    # 1. Create unique analysis ID
+    # -----------------------------------------------------
 
     if analysis_id is None:
         analysis_id = str(uuid.uuid4())
 
-    # -----------------------------------------
-    # Analysis-specific result directory
-    # -----------------------------------------
+    # -----------------------------------------------------
+    # 2. Create analysis-specific result directory
+    # -----------------------------------------------------
 
     result_dir = os.path.join(
         "results",
@@ -123,9 +124,9 @@ def run_geotrust_analysis(
         exist_ok=True
     )
 
-    # -----------------------------------------
-    # T1 is baseline
-    # -----------------------------------------
+    # -----------------------------------------------------
+    # 3. T1 is baseline
+    # -----------------------------------------------------
 
     baseline = t1_path
 
@@ -137,9 +138,9 @@ def run_geotrust_analysis(
 
     results = {}
 
-    # -----------------------------------------
-    # Run ChangeFormer
-    # -----------------------------------------
+    # -----------------------------------------------------
+    # 4. Run ChangeFormer
+    # -----------------------------------------------------
 
     for time_label, image_path, mask_name in comparisons:
 
@@ -151,6 +152,7 @@ def run_geotrust_analysis(
         )
 
         if not result.get("success"):
+
             raise RuntimeError(
                 f"{time_label} analysis failed: "
                 f"{result.get('error', 'Unknown error')}"
@@ -158,9 +160,9 @@ def run_geotrust_analysis(
 
         results[time_label] = result
 
-    # -----------------------------------------
-    # Mask paths
-    # -----------------------------------------
+    # -----------------------------------------------------
+    # 5. Define mask paths
+    # -----------------------------------------------------
 
     t1_mask_path = os.path.join(
         result_dir,
@@ -182,9 +184,9 @@ def run_geotrust_analysis(
         "t4_mask.png"
     )
 
-    # -----------------------------------------
-    # Overlay paths
-    # -----------------------------------------
+    # -----------------------------------------------------
+    # 6. Define overlay paths
+    # -----------------------------------------------------
 
     t2_overlay_path = os.path.join(
         result_dir,
@@ -201,9 +203,9 @@ def run_geotrust_analysis(
         "t4_overlay.png"
     )
 
-    # -----------------------------------------
-    # Create T1 baseline mask
-    # -----------------------------------------
+    # -----------------------------------------------------
+    # 7. Create T1 baseline mask
+    # -----------------------------------------------------
 
     sample_mask = cv2.imread(
         t2_mask_path,
@@ -211,25 +213,30 @@ def run_geotrust_analysis(
     )
 
     if sample_mask is None:
+
         raise FileNotFoundError(
             f"Could not read mask: {t2_mask_path}"
         )
 
+    # T1 is baseline, therefore its change mask is empty
     t1_mask = np.zeros_like(
         sample_mask
     )
 
-    if not cv2.imwrite(
+    success = cv2.imwrite(
         t1_mask_path,
         t1_mask
-    ):
+    )
+
+    if not success:
+
         raise RuntimeError(
             "Could not save T1 baseline mask"
         )
 
-    # -----------------------------------------
-    # Generate visual change overlays
-    # -----------------------------------------
+    # -----------------------------------------------------
+    # 8. Generate change overlays
+    # -----------------------------------------------------
 
     create_change_overlay(
         t2_path,
@@ -249,9 +256,9 @@ def run_geotrust_analysis(
         t4_overlay_path
     )
 
-    # -----------------------------------------
-    # Temporal verification
-    # -----------------------------------------
+    # -----------------------------------------------------
+    # 9. Temporal verification
+    # -----------------------------------------------------
 
     timeline_result = analyze_timeline([
         t1_mask_path,
@@ -260,9 +267,9 @@ def run_geotrust_analysis(
         t4_mask_path
     ])
 
-    # -----------------------------------------
-    # Model confidence
-    # -----------------------------------------
+    # -----------------------------------------------------
+    # 10. Calculate model confidence
+    # -----------------------------------------------------
 
     confidence_values = []
 
@@ -277,8 +284,8 @@ def run_geotrust_analysis(
             "confidence"
         )
 
-        # Only use confidence where
-        # actual change was detected
+        # Only use confidence when meaningful
+        # change was actually detected.
         if (
             change_percentage > 0.1
             and confidence is not None
@@ -299,18 +306,18 @@ def run_geotrust_analysis(
 
         confidence_score = 0.0
 
-    # -----------------------------------------
-    # Spatial consistency
-    # -----------------------------------------
+    # -----------------------------------------------------
+    # 11. Spatial consistency
+    # -----------------------------------------------------
 
     spatial_score = calculate_spatial_consistency(
         t3_mask_path,
         t4_mask_path
     )
 
-    # -----------------------------------------
-    # Image quality
-    # -----------------------------------------
+    # -----------------------------------------------------
+    # 12. Image quality
+    # -----------------------------------------------------
 
     quality_scores = [
         calculate_image_quality(t1_path),
@@ -325,9 +332,9 @@ def run_geotrust_analysis(
         2
     )
 
-    # -----------------------------------------
-    # GeoTrust score
-    # -----------------------------------------
+    # -----------------------------------------------------
+    # 13. Calculate GeoTrust score
+    # -----------------------------------------------------
 
     trust_result = calculate_trust_score(
         persistence=timeline_result[
@@ -338,9 +345,79 @@ def run_geotrust_analysis(
         spatial_consistency=spatial_score
     )
 
-    # -----------------------------------------
-    # Final JSON-ready result
-    # -----------------------------------------
+    # -----------------------------------------------------
+    # 14. Build evidence summary
+    # -----------------------------------------------------
+
+    detected_changes = []
+
+    for time_label in [
+        "T2",
+        "T3",
+        "T4"
+    ]:
+
+        result = results.get(
+            time_label,
+            {}
+        )
+
+        change_percentage = result.get(
+            "change_percentage",
+            0
+        )
+
+        confidence = result.get(
+            "confidence"
+        )
+
+        if change_percentage > 0.1:
+
+            detected_changes.append({
+
+                "time":
+                    time_label,
+
+                "change_percentage":
+                    round(
+                        float(change_percentage),
+                        2
+                    ),
+
+                "confidence":
+                    confidence
+            })
+
+    evidence_summary = {
+
+        "baseline":
+            "T1",
+
+        "first_detected":
+            timeline_result[
+                "first_detected"
+            ],
+
+        "persistence_score":
+            timeline_result[
+                "persistence_score"
+            ],
+
+        "observations_with_change":
+            detected_changes,
+
+        "total_change_observations":
+            len(detected_changes),
+
+        "verification_status":
+            trust_result[
+                "status"
+            ]
+    }
+
+    # -----------------------------------------------------
+    # 15. Final JSON-ready result
+    # -----------------------------------------------------
 
     final_result = {
 
@@ -381,26 +458,55 @@ def run_geotrust_analysis(
                 "timeline"
             ],
 
+        # -------------------------------------------------
+        # Generated ChangeFormer masks
+        # -------------------------------------------------
+
         "masks": {
-            "t1": t1_mask_path,
-            "t2": t2_mask_path,
-            "t3": t3_mask_path,
-            "t4": t4_mask_path
+
+            "t1":
+                t1_mask_path,
+
+            "t2":
+                t2_mask_path,
+
+            "t3":
+                t3_mask_path,
+
+            "t4":
+                t4_mask_path
         },
 
+        # -------------------------------------------------
+        # Generated visual overlays
+        # -------------------------------------------------
+
         "overlays": {
-            "t2": t2_overlay_path,
-            "t3": t3_overlay_path,
-            "t4": t4_overlay_path
-        }
+
+            "t2":
+                t2_overlay_path,
+
+            "t3":
+                t3_overlay_path,
+
+            "t4":
+                t4_overlay_path
+        },
+
+        # -------------------------------------------------
+        # Evidence explaining the decision
+        # -------------------------------------------------
+
+        "evidence_summary":
+            evidence_summary
     }
 
     return final_result
 
 
-# -----------------------------------------
-# Manual terminal testing
-# -----------------------------------------
+# =========================================================
+# MANUAL TERMINAL TEST
+# =========================================================
 
 if __name__ == "__main__":
 

@@ -270,9 +270,9 @@ def analyze_images(
     }
 
     result["overlay_urls"] = {
-    "t2": f"/results/{analysis_id}/t2_overlay.png",
-    "t3": f"/results/{analysis_id}/t3_overlay.png",
-    "t4": f"/results/{analysis_id}/t4_overlay.png"
+        "t2": f"/results/{analysis_id}/t2_overlay.png",
+        "t3": f"/results/{analysis_id}/t3_overlay.png",
+        "t4": f"/results/{analysis_id}/t4_overlay.png"
  }
 
     # -------------------------------------
