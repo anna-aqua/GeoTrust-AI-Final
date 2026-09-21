@@ -24,7 +24,7 @@
 >
 
 <link
-    href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Figtree:wght@100..900&display=swap"
     rel="stylesheet"
 >
 
@@ -37,7 +37,7 @@
 
 <link
     rel="stylesheet"
-    href="style.css"
+    href="style.css?v=70"
 >
 
 </head>
@@ -48,39 +48,145 @@
 <div class="background-grid"></div>
 
 
-<div class="container">
-
-
 <!-- =================================================
-     HERO
+     GEOTRUST LANDING / PRODUCT HERO
 ================================================= -->
+<section class="landing-shell satellite-landing" id="top">
 
-<header class="hero">
+    <div class="sat-hero">
+        <img class="sat-hero__image" src="hero-satellite.jpg" alt="Aerial satellite imagery used as a visual introduction to GeoTrust AI">
+        <div class="sat-hero__shade"></div>
+        <div class="sat-hero__grid" aria-hidden="true"></div>
+        <div class="sat-hero__scan" aria-hidden="true"></div>
 
-<div class="badge">
-Smart India Hackathon 2026 • GeoSpatial Intelligence Platform
+        <nav class="sat-nav" aria-label="Primary navigation">
+            <a class="sat-brand" href="#top" aria-label="GeoTrust AI home">
+                <svg class="sat-brand__mark" viewBox="0 0 32 32" aria-hidden="true">
+                    <path d="M16 3.5 27 9.8v12.4L16 28.5 5 22.2V9.8Z" fill="none" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M8.4 18.9c4.4-5.7 10.5-8.3 15.5-6.8M12.1 7.1c-.2 7.9 3.2 13.8 10.2 17.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                    <circle cx="22.8" cy="10.4" r="2.2" fill="currentColor"/>
+                </svg>
+                <span>GEOTRUST <b>AI</b></span>
+            </a>
+
+            <div class="sat-nav__links">
+                <a class="is-active" href="#top">Home</a>
+                <a href="#analysisWorkspace">Analyze</a>
+                <a href="#reportSection">Evidence</a>
+                <a href="#temporalExplorerSection">Timeline</a>
+                <a href="#mapResultsSection">Map</a>
+            </div>
+
+            <a class="sat-nav__cta" href="#analysisWorkspace">Open Workspace</a>
+        </nav>
+
+        <div class="sat-marker sat-marker--a" aria-hidden="true"><i></i></div>
+        <div class="sat-marker sat-marker--b" aria-hidden="true"><i></i></div>
+        <div class="sat-marker sat-marker--c" aria-hidden="true"><i></i></div>
+        <div class="sat-marker sat-marker--d" aria-hidden="true"><i></i></div>
+        <div class="sat-marker sat-marker--e" aria-hidden="true"><i></i></div>
+
+        <div class="sat-hero__copy">
+            <p class="sat-kicker">SMART INDIA HACKATHON 2026 • GEOINT PLATFORM</p>
+            <h1>DETECT CHANGE<br>FROM ABOVE</h1>
+            <p>
+                Multi-temporal satellite intelligence that shows when change appears,
+                whether it persists, and how strong the supporting evidence is.
+            </p>
+            <a href="#analysisWorkspace">RUN GEOTRUST ANALYSIS</a>
+        </div>
+
+        <div class="sat-hero__telemetry" aria-hidden="true">
+            <span>OPTICAL / MULTI-TEMPORAL</span>
+            <span>T1 → T4</span>
+            <span>EVIDENCE-DRIVEN</span>
+        </div>
+    </div>
+
+    <div class="sat-feature-shelf">
+        <div class="sat-section-head">
+            <div>
+                <span>MISSION WORKSPACE</span>
+                <h2>Intelligence Modules</h2>
+            </div>
+            <a href="#analysisWorkspace">Open full workspace →</a>
+        </div>
+
+        <div class="sat-feature-grid">
+            <a class="sat-feature-card" href="#analysisWorkspace">
+                <div class="sat-feature-card__media">
+                    <img src="feature-baseline.jpg" alt="Aerial baseline imagery">
+                    <span class="sat-feature-icon">T1</span>
+                </div>
+                <div class="sat-feature-card__copy">
+                    <strong>Multi-Temporal Input</strong>
+                    <span>Upload T1–T4 observations from the same scene.</span>
+                </div>
+            </a>
+
+            <a class="sat-feature-card" href="#reportSection">
+                <div class="sat-feature-card__media">
+                    <img src="feature-change.jpg" alt="Aerial change imagery">
+                    <span class="sat-feature-icon">AI</span>
+                </div>
+                <div class="sat-feature-card__copy">
+                    <strong>Change Evidence</strong>
+                    <span>Review detection, confidence, quality and consistency.</span>
+                </div>
+            </a>
+
+            <a class="sat-feature-card" href="#temporalExplorerSection">
+                <div class="sat-feature-card__media">
+                    <img src="feature-temporal.jpg" alt="Aerial imagery for temporal comparison">
+                    <span class="sat-feature-icon">T4</span>
+                </div>
+                <div class="sat-feature-card__copy">
+                    <strong>Temporal Persistence</strong>
+                    <span>Inspect first appearance and persistence through time.</span>
+                </div>
+            </a>
+
+            <a class="sat-feature-card" href="#mapResultsSection">
+                <div class="sat-feature-card__media sat-feature-card__media--overlay">
+                    <img src="feature-overlay.png" alt="Detected change overlay">
+                    <span class="sat-feature-icon">MAP</span>
+                </div>
+                <div class="sat-feature-card__copy">
+                    <strong>Spatial Intelligence</strong>
+                    <span>Explore user-provided geographic reference separately.</span>
+                </div>
+            </a>
+        </div>
+    </div>
+
+</section>
+
+<div class="container app-shell">
+
+
+
+
+<div class="workspace-intro">
+    <span>GEOTRUST ANALYSIS WORKSPACE</span>
+    <h2>Run the evidence review</h2>
+    <p>
+        Upload T1–T4 imagery, choose the correct sensor provenance, and either
+        attach known coordinates or explicitly mark benchmark imagery as non-georeferenced.
+    </p>
 </div>
-
-<h1>GeoTrust AI</h1>
-
-<p class="subtitle">
-Evidence-Driven Multi-Temporal Satellite Change Intelligence
-</p>
-
-</header>
-
 
 <!-- =================================================
      UPLOAD
 ================================================= -->
 
-<section class="glass">
+<section class="glass" id="analysisWorkspace">
 
+<span class="section-eyebrow">01 • INPUT & PROVENANCE</span>
 <h2>Upload Multi-Temporal Images</h2>
 
 <p class="upload-text">
-Upload four satellite images representing the same location
-across different time periods.
+Upload four observations of the same scene across different time periods.
+GeoTrust analyzes when change first appears and whether it persists.
 </p>
 
 
@@ -236,12 +342,12 @@ across different time periods.
 
 <div class="location-entry">
 
-<h3>Analysis Location</h3>
+<h3>Geographic Reference</h3>
 
 <p>
-Attach geographic coordinates to this observation so the
-result can be displayed on the GeoTrust intelligence map —
-or mark it as a non-georeferenced benchmark sample.
+Attach known coordinates so the result can be displayed on the
+GeoTrust Intelligence Map, or explicitly mark benchmark imagery as
+non-georeferenced when its real-world coordinates are unavailable.
 </p>
 
 
@@ -425,9 +531,10 @@ RUN GEOTRUST ANALYSIS
      CONFIDENCE
 ================================================= -->
 
-<section class="glass">
+<section class="glass trust-report" id="reportSection">
 
-<h2>GeoTrust Confidence Report</h2>
+<span class="section-eyebrow">02 • TRUST ASSESSMENT</span>
+<h2>GeoTrust Evidence Report</h2>
 
 
 <div class="score-circle">
@@ -482,6 +589,7 @@ Waiting...
 
 <section class="glass">
 
+<span class="section-eyebrow">03 • EVIDENCE METRICS</span>
 <h2>Analysis Metrics</h2>
 
 
@@ -552,7 +660,8 @@ Waiting...
 ================================================= -->
 <section class="glass">
 
-    <h2>Data Provenance</h2>
+    <span class="section-eyebrow">04 • DATA LINEAGE</span>
+<h2>Data Provenance</h2>
 
     <div class="provenance-grid">
 
@@ -601,6 +710,7 @@ Waiting...
 
 <section class="glass">
 
+<span class="section-eyebrow">05 • VISUAL COMPARISON</span>
 <h2>Before vs Latest Comparison</h2>
 
 <p class="compare-subtitle">
@@ -659,6 +769,7 @@ T4
 
 <section class="glass">
 
+<span class="section-eyebrow">06 • MODEL EVIDENCE</span>
 <h2>AI Change Detection Overlay</h2>
 
 <p class="compare-subtitle">
@@ -715,6 +826,7 @@ Mask Opacity
 
 <section class="glass">
 
+<span class="section-eyebrow">07 • SOURCE TIMELINE</span>
 <h2>Satellite Timeline Gallery</h2>
 
 
@@ -784,6 +896,7 @@ Mask Opacity
 
 <section class="glass">
 
+<span class="section-eyebrow">08 • CHANGE MASKS</span>
 <h2>AI Change Mask Gallery</h2>
 
 
@@ -851,8 +964,9 @@ Mask Opacity
      TEMPORAL EXPLORER
 ================================================= -->
 
-<section class="glass temporal-section">
+<section class="glass temporal-section" id="temporalExplorerSection">
 
+<span class="section-eyebrow">09 • TEMPORAL EXPLORER</span>
 <h2>Multi-Temporal Change Explorer</h2>
 
 
@@ -1106,6 +1220,7 @@ Next →
 
 <div>
 
+<span class="section-eyebrow">10 • SPATIAL INTELLIGENCE</span>
 <h2>GeoTrust Intelligence Map</h2>
 
 <p class="compare-subtitle">
@@ -1296,16 +1411,16 @@ Open Full Analysis
 
 <section class="glass">
 
-<h2>AI Decision Summary</h2>
+<span class="section-eyebrow">11 • INTERPRETATION</span>
+<h2>Evidence Interpretation</h2>
 
 <p class="explanation">
 
-GeoTrust verifies satellite changes using AI-based change
-detection, temporal persistence, spatial consistency,
-image quality assessment and, when available, geographically
-referenced evidence. Analyses without known coordinates are
-clearly reported as non-georeferenced rather than assigned a
-fabricated location.
+GeoTrust evaluates multi-temporal change evidence using AI-based
+change detection, temporal persistence, model confidence, spatial
+consistency and image quality. Geographic reference is reported
+separately when available, while benchmark samples with unknown
+coordinates remain explicitly non-georeferenced.
 
 </p>
 
@@ -1322,6 +1437,57 @@ GeoTrust AI • Smart India Hackathon 2026
 </footer>
 
 
+
+<script>
+(() => {
+    const button = document.getElementById('landingMenuButton');
+    const menu = document.getElementById('landingNavMenu');
+    const nav = document.querySelector('.gt-nav');
+
+    if (!button || !menu || !nav) return;
+
+    const closeMenu = (focusButton = false) => {
+        nav.classList.remove('is-open');
+        button.setAttribute('aria-expanded', 'false');
+        button.setAttribute('aria-label', 'Open menu');
+        menu.hidden = true;
+        if (focusButton) button.focus();
+    };
+
+    button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const opening = !nav.classList.contains('is-open');
+        if (opening) {
+            nav.classList.add('is-open');
+            button.setAttribute('aria-expanded', 'true');
+            button.setAttribute('aria-label', 'Close menu');
+            menu.hidden = false;
+        } else {
+            closeMenu();
+        }
+    });
+
+    menu.addEventListener('click', (event) => {
+        if (event.target.closest('a')) closeMenu();
+    });
+
+    document.addEventListener('click', (event) => {
+        if (!nav.contains(event.target)) closeMenu();
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && nav.classList.contains('is-open')) {
+            closeMenu(true);
+        }
+    });
+
+    window.addEventListener('resize', () => {
+        if (window.innerWidth >= 940) closeMenu();
+    });
+})();
+</script>
+
+
 <!-- Leaflet -->
 
 <script
@@ -1329,7 +1495,7 @@ GeoTrust AI • Smart India Hackathon 2026
 ></script>
 
 
-<script src="script.js?v=63"></script>
+<script src="script.js?v=70"></script>
 
 </body>
 

@@ -28,6 +28,315 @@ let analysisMarkers = [];
 
 
 // =====================================================
+// RELIABLE BASEMAP
+// Local vector fallback + optional satellite imagery.
+// =====================================================
+
+const OFFLINE_WORLD_GEOJSON =
+    "world-lowres.geojson";
+
+
+function addGeoTrustBasemap(map) {
+
+    if (
+        !map ||
+        typeof L === "undefined"
+    ) {
+        return;
+    }
+
+    const container =
+        map.getContainer();
+
+    container?.classList.add(
+        "geotrust-map"
+    );
+
+    if (
+        !map.getPane(
+            "offlineBasemapPane"
+        )
+    ) {
+
+        const pane =
+            map.createPane(
+                "offlineBasemapPane"
+            );
+
+        pane.style.zIndex = "150";
+        pane.style.pointerEvents = "none";
+    }
+
+    fetch(
+        OFFLINE_WORLD_GEOJSON,
+        {
+            cache: "force-cache"
+        }
+    )
+        .then(response => {
+
+            if (!response.ok) {
+                throw new Error(
+                    `Offline basemap HTTP ${response.status}`
+                );
+            }
+
+            return response.json();
+        })
+        .then(worldData => {
+
+            L.geoJSON(
+                worldData,
+                {
+                    pane:
+                        "offlineBasemapPane",
+
+                    interactive:
+                        false,
+
+                    style: {
+                        color:
+                            "#3d7684",
+
+                        weight:
+                            0.65,
+
+                        opacity:
+                            0.9,
+
+                        fillColor:
+                            "#12313a",
+
+                        fillOpacity:
+                            0.96
+                    }
+                }
+            ).addTo(
+                map
+            );
+        })
+        .catch(error => {
+
+            console.warn(
+                "GeoTrust offline basemap could not load:",
+                error
+            );
+        });
+
+
+    if (
+        !map.getPane(
+            "offlineGridPane"
+        )
+    ) {
+
+        const pane =
+            map.createPane(
+                "offlineGridPane"
+            );
+
+        pane.style.zIndex = "160";
+        pane.style.pointerEvents = "none";
+    }
+
+    const gridStyle = {
+        pane:
+            "offlineGridPane",
+
+        color:
+            "#24505c",
+
+        weight:
+            0.45,
+
+        opacity:
+            0.32,
+
+        interactive:
+            false
+    };
+
+    for (
+        let lat = -60;
+        lat <= 60;
+        lat += 30
+    ) {
+
+        L.polyline(
+            [
+                [lat, -180],
+                [lat, 180]
+            ],
+            gridStyle
+        ).addTo(
+            map
+        );
+    }
+
+    for (
+        let lng = -150;
+        lng <= 150;
+        lng += 30
+    ) {
+
+        L.polyline(
+            [
+                [-85, lng],
+                [85, lng]
+            ],
+            gridStyle
+        ).addTo(
+            map
+        );
+    }
+
+
+    const statusControl =
+        L.control(
+            {
+                position:
+                    "bottomleft"
+            }
+        );
+
+    statusControl.onAdd =
+        () => {
+
+            const div =
+                L.DomUtil.create(
+                    "div",
+                    "geotrust-map-source"
+                );
+
+            div.textContent =
+                "Satellite basemap";
+
+            return div;
+        };
+
+    statusControl.addTo(
+        map
+    );
+
+    const statusElement =
+        statusControl.getContainer();
+
+
+    const imageryLayer =
+        L.tileLayer(
+            "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+            {
+                maxNativeZoom:
+                    17,
+
+                maxZoom:
+                    18,
+
+                crossOrigin:
+                    true,
+
+                attribution:
+                    "Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community"
+            }
+        );
+
+    let tileErrors = 0;
+    let tileLoads = 0;
+    let fallbackActivated = false;
+
+
+    const activateOfflineFallback =
+        () => {
+
+            if (
+                fallbackActivated
+            ) {
+                return;
+            }
+
+            fallbackActivated =
+                true;
+
+            if (
+                map.hasLayer(
+                    imageryLayer
+                )
+            ) {
+                map.removeLayer(
+                    imageryLayer
+                );
+            }
+
+            container?.classList.add(
+                "geotrust-map--offline"
+            );
+
+            if (
+                statusElement
+            ) {
+                statusElement.textContent =
+                    "Offline world basemap";
+            }
+
+            console.warn(
+                "Remote satellite tiles unavailable. " +
+                "GeoTrust switched to its bundled offline world basemap."
+            );
+        };
+
+
+    imageryLayer.on(
+        "tileload",
+        () => {
+
+            tileLoads += 1;
+
+            if (
+                statusElement
+            ) {
+                statusElement.textContent =
+                    "Satellite basemap";
+            }
+        }
+    );
+
+
+    imageryLayer.on(
+        "tileerror",
+        () => {
+
+            tileErrors += 1;
+
+            if (
+                tileErrors >= 4 &&
+                tileLoads === 0
+            ) {
+                activateOfflineFallback();
+            }
+        }
+    );
+
+
+    imageryLayer.addTo(
+        map
+    );
+
+
+    window.setTimeout(
+        () => {
+
+            if (
+                tileLoads === 0
+            ) {
+                activateOfflineFallback();
+            }
+        },
+        4500
+    );
+}
+
+
+// =====================================================
 // MAIN ELEMENTS
 // =====================================================
 
@@ -973,7 +1282,14 @@ function createLocationPickerMap() {
 
     locationPickerMap =
         L.map(
-            "locationPickerMap"
+            "locationPickerMap",
+            {
+                minZoom: 3,
+                maxZoom: 18,
+                zoomSnap: 1,
+                zoomDelta: 1,
+                wheelPxPerZoomLevel: 110
+            }
         ).setView(
             [
                 20.5937,
@@ -982,15 +1298,7 @@ function createLocationPickerMap() {
             5
         );
 
-    L.tileLayer(
-        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-        {
-            maxZoom: 19,
-
-            attribution:
-                "&copy; OpenStreetMap contributors"
-        }
-    ).addTo(
+    addGeoTrustBasemap(
         locationPickerMap
     );
 
@@ -2498,7 +2806,14 @@ function initializeAnalysisMap() {
 
     analysisMap =
         L.map(
-            mapElementId
+            mapElementId,
+            {
+                minZoom: 3,
+                maxZoom: 18,
+                zoomSnap: 1,
+                zoomDelta: 1,
+                wheelPxPerZoomLevel: 110
+            }
         ).setView(
             [
                 20.5937,
@@ -2507,16 +2822,7 @@ function initializeAnalysisMap() {
             5
         );
 
-    L.tileLayer(
-        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-        {
-            maxZoom:
-                19,
-
-            attribution:
-                "&copy; OpenStreetMap contributors"
-        }
-    ).addTo(
+    addGeoTrustBasemap(
         analysisMap
     );
 
@@ -3527,30 +3833,67 @@ function initializeRefreshButton() {
 
 function initializeResizeHandling() {
 
-    window.addEventListener(
-        "resize",
+    let resizeFrame = null;
+
+    const refreshMapSizes =
         () => {
 
-            const pickerElement =
-                document.getElementById(
-                    "locationPickerMap"
+            if (resizeFrame) {
+                cancelAnimationFrame(
+                    resizeFrame
                 );
-
-            if (
-                locationPickerMap &&
-                pickerElement?.classList.contains("visible")
-            ) {
-
-                locationPickerMap
-                    .invalidateSize();
             }
 
-            if (analysisMap) {
+            resizeFrame =
+                requestAnimationFrame(
+                    () => {
 
-                analysisMap
-                    .invalidateSize();
-            }
-        }
+                        const pickerElement =
+                            document.getElementById(
+                                "locationPickerMap"
+                            );
+
+                        if (
+                            locationPickerMap &&
+                            pickerElement?.classList.contains("visible")
+                        ) {
+
+                            locationPickerMap
+                                .invalidateSize({
+                                    pan: false
+                                });
+                        }
+
+                        if (analysisMap) {
+
+                            analysisMap
+                                .invalidateSize({
+                                    pan: false
+                                });
+                        }
+
+                        resizeFrame = null;
+                    }
+                );
+        };
+
+    window.addEventListener(
+        "resize",
+        refreshMapSizes,
+        { passive: true }
+    );
+
+    window.visualViewport
+        ?.addEventListener(
+            "resize",
+            refreshMapSizes,
+            { passive: true }
+        );
+
+    window.addEventListener(
+        "orientationchange",
+        refreshMapSizes,
+        { passive: true }
     );
 }
 

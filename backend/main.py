@@ -115,9 +115,15 @@ VALID_GEOREFERENCE_METHODS = {
 # IMAGE VALIDATION
 # =====================================================
 
-def validate_images(saved_paths):
+# =====================================================
+# IMAGE VALIDATION + PREPROCESSING
+# =====================================================
 
-    images = {}
+TARGET_WIDTH = 256
+TARGET_HEIGHT = 256
+
+
+def validate_images(saved_paths):
 
     for label, path in saved_paths.items():
 
@@ -129,22 +135,44 @@ def validate_images(saved_paths):
                 detail=f"{label.upper()} is not a valid readable image"
             )
 
-        images[label] = image
+        original_height, original_width = image.shape[:2]
 
-    reference_shape = images["t1"].shape[:2]
+        print(
+            f"{label.upper()} original size: "
+            f"{original_width}x{original_height}"
+        )
 
-    for label, image in images.items():
+        # Choose interpolation depending on resize direction
+        if (
+            original_width > TARGET_WIDTH
+            or original_height > TARGET_HEIGHT
+        ):
+            interpolation = cv2.INTER_AREA
+        else:
+            interpolation = cv2.INTER_CUBIC
 
-        if image.shape[:2] != reference_shape:
+        resized_image = cv2.resize(
+            image,
+            (TARGET_WIDTH, TARGET_HEIGHT),
+            interpolation=interpolation
+        )
 
+        # Overwrite the uploaded image with the normalized version
+        success = cv2.imwrite(
+            path,
+            resized_image
+        )
+
+        if not success:
             raise HTTPException(
-                status_code=400,
-                detail=(
-                    f"{label.upper()} dimensions do not match T1. "
-                    f"T1={reference_shape}, "
-                    f"{label.upper()}={image.shape[:2]}"
-                )
+                status_code=500,
+                detail=f"Could not preprocess {label.upper()}"
             )
+
+        print(
+            f"{label.upper()} resized to: "
+            f"{TARGET_WIDTH}x{TARGET_HEIGHT}"
+        )
 
     return True
 
