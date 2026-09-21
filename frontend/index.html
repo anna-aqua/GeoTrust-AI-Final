@@ -1,24 +1,59 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
+
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0"
+>
 
 <title>GeoTrust AI</title>
 
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link
+    rel="preconnect"
+    href="https://fonts.googleapis.com"
+>
 
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link
+    rel="preconnect"
+    href="https://fonts.gstatic.com"
+    crossorigin
+>
 
-<link rel="stylesheet" href="style.css">
+<link
+    href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap"
+    rel="stylesheet"
+>
+
+<!-- Leaflet -->
+
+<link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+/>
+
+<link
+    rel="stylesheet"
+    href="style.css"
+>
+
 </head>
+
 
 <body>
 
 <div class="background-grid"></div>
 
+
 <div class="container">
+
+
+<!-- =================================================
+     HERO
+================================================= -->
 
 <header class="hero">
 
@@ -34,114 +69,535 @@ Evidence-Driven Multi-Temporal Satellite Change Intelligence
 
 </header>
 
+
+<!-- =================================================
+     UPLOAD
+================================================= -->
+
 <section class="glass">
 
 <h2>Upload Multi-Temporal Images</h2>
 
 <p class="upload-text">
-Upload four satellite images representing different time periods.
+Upload four satellite images representing the same location
+across different time periods.
 </p>
+
+
+<!-- =================================================
+     SENSOR SELECTION
+================================================= -->
+
+
+
+<div class="sensor-section">
+
+    <div class="sensor-heading-row">
+
+        <div>
+            <h3>Satellite / Sensor Source</h3>
+
+            <p>
+                Select the imagery source used for this analysis.
+                Compatible sensors are loaded from the GeoTrust backend.
+            </p>
+        </div>
+
+        <span
+            id="sensorApiStatus"
+            class="sensor-api-status"
+        >
+            Loading sensors...
+        </span>
+
+    </div>
+
+
+    <!-- =============================================
+         SENSOR OPTIONS
+         script.js dynamically inserts sensors here
+    ============================================== -->
+
+    <div
+        id="sensorOptions"
+        class="sensor-grid"
+    ></div>
+
+
+    <!-- =============================================
+         SELECTED SENSOR INFORMATION
+    ============================================== -->
+
+    <div
+        id="sensorDetails"
+        class="sensor-details"
+    >
+
+        <div>
+            <span>Selected Sensor</span>
+            <strong id="selectedSensorName">--</strong>
+        </div>
+
+        <div>
+            <span>Provider</span>
+            <strong id="selectedSensorProvider">--</strong>
+        </div>
+
+        <div>
+            <span>Modality</span>
+            <strong id="selectedSensorModality">--</strong>
+        </div>
+
+        <div>
+            <span>AI Pipeline</span>
+            <strong id="selectedSensorPipeline">--</strong>
+        </div>
+
+    </div>
+
+
+    <!-- Required by script.js -->
+    <span
+        id="selectedSensorStatus"
+        style="display:none;"
+    >
+        --
+    </span>
+
+
+    <!-- Sensor compatibility warning -->
+
+    <p
+        id="sensorWarning"
+        class="sensor-warning"
+    ></p>
+
+</div>
 
 <div class="upload-grid">
 
 <label class="upload-card">
+
 <span>T1 • Baseline</span>
-<input type="file" id="t1" accept="image/*">
+
+<input
+    type="file"
+    id="t1"
+    accept="image/png,image/jpeg"
+>
+
 </label>
 
+
 <label class="upload-card">
+
 <span>T2</span>
-<input type="file" id="t2" accept="image/*">
+
+<input
+    type="file"
+    id="t2"
+    accept="image/png,image/jpeg"
+>
+
 </label>
 
+
 <label class="upload-card">
+
 <span>T3</span>
-<input type="file" id="t3" accept="image/*">
+
+<input
+    type="file"
+    id="t3"
+    accept="image/png,image/jpeg"
+>
+
 </label>
 
+
 <label class="upload-card">
+
 <span>T4</span>
-<input type="file" id="t4" accept="image/*">
+
+<input
+    type="file"
+    id="t4"
+    accept="image/png,image/jpeg"
+>
+
 </label>
+
+</div>
+
+
+<!-- =================================================
+     LOCATION
+================================================= -->
+
+<div class="location-entry">
+
+<h3>Analysis Location</h3>
+
+<p>
+Attach geographic coordinates to this observation so the
+result can be displayed on the GeoTrust intelligence map —
+or mark it as a non-georeferenced benchmark sample.
+</p>
+
+
+<!-- =================================================
+     LOCATION MODE SELECTOR
+================================================= -->
+
+<div
+    class="location-mode-tabs"
+    role="radiogroup"
+    aria-label="Analysis location mode"
+>
+
+    <label class="location-mode-tab">
+        <input
+            type="radio"
+            name="locationMode"
+            id="locationModeMap"
+            value="map"
+            checked
+        >
+        <span>Select Location on Map</span>
+    </label>
+
+    <label class="location-mode-tab">
+        <input
+            type="radio"
+            name="locationMode"
+            id="locationModeManual"
+            value="manual"
+        >
+        <span>Enter Coordinates Manually</span>
+    </label>
+
+    <label class="location-mode-tab">
+        <input
+            type="radio"
+            name="locationMode"
+            id="locationModeUnknown"
+            value="unknown"
+        >
+        <span>Location Unknown / Benchmark Dataset</span>
+    </label>
+
+</div>
+
+
+<div class="location-grid">
+
+
+<div
+    class="location-field"
+    id="locationNameField"
+>
+
+<label
+    for="locationName"
+    id="locationNameLabel"
+>
+Location Name
+</label>
+
+<input
+    type="text"
+    id="locationName"
+    placeholder="Example: Pune Development Zone"
+>
+
+</div>
+
+
+<div
+    class="location-field"
+    id="latitudeField"
+>
+
+<label for="latitude">
+Latitude
+</label>
+
+<input
+    type="number"
+    id="latitude"
+    step="any"
+    min="-90"
+    max="90"
+    placeholder="18.5204"
+>
+
+</div>
+
+
+<div
+    class="location-field"
+    id="longitudeField"
+>
+
+<label for="longitude">
+Longitude
+</label>
+
+<input
+    type="number"
+    id="longitude"
+    step="any"
+    min="-180"
+    max="180"
+    placeholder="73.8567"
+>
+
+</div>
+
+</div>
+
+<div id="benchmarkMetadataFields" class="benchmark-metadata-grid">
+    <div class="location-field">
+        <label for="datasetName">Dataset Name</label>
+        <input type="text" id="datasetName" placeholder="Example: LEVIR-CD">
+    </div>
+    <div class="location-field">
+        <label for="sampleName">Sample Name</label>
+        <input type="text" id="sampleName" placeholder="Example: test_2_1">
+    </div>
+</div>
+
+<div
+    class="location-map-helper"
+    id="locationMapHelper"
+>
+
+<button
+    type="button"
+    id="selectLocationButton"
+>
+Select Location on Map
+</button>
+
+<span id="selectedLocationText">
+No map location selected
+</span>
+
+</div>
+
+
+<div
+    id="locationPickerMap"
+    class="location-picker-map"
+></div>
+
+
+<p
+    id="locationUnknownNote"
+    class="location-unknown-note"
+>
+This analysis will run without map coordinates. No location
+will be fabricated — Geographic Evidence will be reported as
+UNAVAILABLE while the ChangeFormer analysis itself runs normally.
+</p>
 
 </div>
 
 </section>
 
+
+<!-- =================================================
+     ANALYZE
+================================================= -->
+
 <div class="button-area">
 
 <button id="analyzeButton">
-🚀 RUN GEOTRUST ANALYSIS
+RUN GEOTRUST ANALYSIS
 </button>
 
 <p id="loadingMessage"></p>
 
 </div>
 
+
+<!-- =================================================
+     CONFIDENCE
+================================================= -->
+
 <section class="glass">
 
 <h2>GeoTrust Confidence Report</h2>
 
+
 <div class="score-circle">
 
-<svg width="220" height="220">
+<svg
+    width="220"
+    height="220"
+>
 
-<circle cx="110" cy="110" r="90"></circle>
+<circle
+    cx="110"
+    cy="110"
+    r="90"
+></circle>
 
-<circle id="progressCircle" cx="110" cy="110" r="90"></circle>
+<circle
+    id="progressCircle"
+    cx="110"
+    cy="110"
+    r="90"
+></circle>
 
 </svg>
+
 
 <div class="score-text">
 
 <div id="score">--</div>
 
-<small>GeoTrust Score</small>
+<small>
+GeoTrust Score
+</small>
 
 </div>
 
 </div>
 
-<div id="status" class="status-badge">
+
+<div
+    id="status"
+    class="status-badge"
+>
 Waiting...
 </div>
 
 </section>
 
+
+<!-- =================================================
+     METRICS
+================================================= -->
+
 <section class="glass">
 
 <h2>Analysis Metrics</h2>
 
+
 <div class="details">
 
+
 <div class="card">
+
 <h3>First Appearance</h3>
-<p id="firstAppearance">--</p>
+
+<p id="firstAppearance">
+--
+</p>
+
 </div>
 
+
 <div class="card">
+
 <h3>Persistence</h3>
-<p id="persistence">--</p>
+
+<p id="persistence">
+--
+</p>
+
 </div>
 
+
 <div class="card">
+
 <h3>Model Confidence</h3>
-<p id="confidence">--</p>
+
+<p id="confidence">
+--
+</p>
+
 </div>
 
+
 <div class="card">
+
 <h3>Spatial Consistency</h3>
-<p id="spatial">--</p>
+
+<p id="spatial">
+--
+</p>
+
 </div>
 
+
 <div class="card">
+
 <h3>Image Quality</h3>
-<p id="quality">--</p>
+
+<p id="quality">
+--
+</p>
+
 </div>
+
 
 </div>
 
 </section>
+
+<!-- =================================================
+     DATA PROVENANCE
+================================================= -->
+<section class="glass">
+
+    <h2>Data Provenance</h2>
+
+    <div class="provenance-grid">
+
+        <div class="provenance-card">
+            <span>Sensor</span>
+            <strong id="provenanceSensor">--</strong>
+        </div>
+
+        <div class="provenance-card">
+            <span>Provider</span>
+            <strong id="provenanceProvider">--</strong>
+        </div>
+
+        <div class="provenance-card">
+            <span>Modality</span>
+            <strong id="provenanceModality">--</strong>
+        </div>
+
+        <div class="provenance-card">
+            <span>AI Pipeline</span>
+            <strong id="provenancePipeline">--</strong>
+        </div>
+
+        <div class="provenance-card">
+            <span>Compatibility</span>
+            <strong id="provenanceStatus">--</strong>
+        </div>
+
+        <div class="provenance-card">
+            <span>Location</span>
+            <strong id="provenanceLocationName">--</strong>
+        </div>
+
+        <div class="provenance-card">
+            <span>Geographic Evidence</span>
+            <strong id="provenanceGeoEvidence">--</strong>
+        </div>
+
+    </div>
+
+</section>
+
+<!-- =================================================
+     BEFORE / AFTER
+================================================= -->
 
 <section class="glass">
 
@@ -151,142 +607,730 @@ Waiting...
 Drag the slider to compare T1 with T4.
 </p>
 
-<div id="comparisonContainer" class="comparison-container">
 
-<img id="afterImage" class="compare-image" alt="Latest">
+<div
+    id="comparisonContainer"
+    class="comparison-container"
+>
 
-<div id="beforeWrapper" class="before-wrapper">
+<img
+    id="afterImage"
+    class="compare-image"
+    alt="Latest satellite observation"
+>
 
-<img id="beforeImage" class="compare-image" alt="Baseline">
+
+<div
+    id="beforeWrapper"
+    class="before-wrapper"
+>
+
+<img
+    id="beforeImage"
+    class="compare-image"
+    alt="Baseline satellite observation"
+>
 
 </div>
 
-<div id="sliderHandle" class="slider-handle"></div>
 
-<span class="label before-label">T1</span>
+<div
+    id="sliderHandle"
+    class="slider-handle"
+></div>
 
-<span class="label after-label">T4</span>
+
+<span class="label before-label">
+T1
+</span>
+
+<span class="label after-label">
+T4
+</span>
 
 </div>
 
 </section>
+
+
+<!-- =================================================
+     CHANGE OVERLAY
+================================================= -->
 
 <section class="glass">
 
 <h2>AI Change Detection Overlay</h2>
 
 <p class="compare-subtitle">
-Adjust the AI mask opacity to inspect detected changes.
+Adjust AI mask opacity to inspect detected change regions.
 </p>
 
-<div id="overlayContainer" class="overlay-container">
 
-<img id="overlayBase" class="overlay-image" alt="Satellite">
+<div
+    id="overlayContainer"
+    class="overlay-container"
+>
 
-<img id="overlayMask" class="overlay-image overlay-mask" alt="AI Mask">
+<img
+    id="overlayBase"
+    class="overlay-image"
+    alt="Satellite observation"
+>
+
+<img
+    id="overlayMask"
+    class="overlay-image overlay-mask"
+    alt="AI change mask"
+>
 
 </div>
 
+
 <div class="overlay-controls">
 
-<span>Mask Opacity</span>
+<span>
+Mask Opacity
+</span>
 
-<input type="range" id="opacitySlider" min="0" max="100" value="70">
+<input
+    type="range"
+    id="opacitySlider"
+    min="0"
+    max="100"
+    value="70"
+>
 
-<span id="opacityValue">70%</span>
+<span id="opacityValue">
+70%
+</span>
 
 </div>
 
 </section>
+
+
+<!-- =================================================
+     SATELLITE GALLERY
+================================================= -->
 
 <section class="glass">
 
 <h2>Satellite Timeline Gallery</h2>
 
+
 <div class="gallery-grid">
 
+
 <div class="gallery-card">
+
 <h3>T1</h3>
-<img id="galleryT1" class="gallery-image" alt="T1">
+
+<img
+    id="galleryT1"
+    class="gallery-image"
+    alt="T1"
+>
+
 </div>
 
+
 <div class="gallery-card">
+
 <h3>T2</h3>
-<img id="galleryT2" class="gallery-image" alt="T2">
+
+<img
+    id="galleryT2"
+    class="gallery-image"
+    alt="T2"
+>
+
 </div>
 
+
 <div class="gallery-card">
+
 <h3>T3</h3>
-<img id="galleryT3" class="gallery-image" alt="T3">
+
+<img
+    id="galleryT3"
+    class="gallery-image"
+    alt="T3"
+>
+
 </div>
 
+
 <div class="gallery-card">
+
 <h3>T4</h3>
-<img id="galleryT4" class="gallery-image" alt="T4">
+
+<img
+    id="galleryT4"
+    class="gallery-image"
+    alt="T4"
+>
+
 </div>
+
 
 </div>
 
 </section>
+
+
+<!-- =================================================
+     MASK GALLERY
+================================================= -->
 
 <section class="glass">
 
 <h2>AI Change Mask Gallery</h2>
 
+
 <div class="gallery-grid">
 
+
 <div class="gallery-card">
+
 <h3>T1 Mask</h3>
-<img id="maskT1" class="gallery-image" alt="T1 Mask">
+
+<img
+    id="maskT1"
+    class="gallery-image"
+    alt="T1 Mask"
+>
+
 </div>
 
+
 <div class="gallery-card">
+
 <h3>T2 Mask</h3>
-<img id="maskT2" class="gallery-image" alt="T2 Mask">
+
+<img
+    id="maskT2"
+    class="gallery-image"
+    alt="T2 Mask"
+>
+
 </div>
 
+
 <div class="gallery-card">
+
 <h3>T3 Mask</h3>
-<img id="maskT3" class="gallery-image" alt="T3 Mask">
+
+<img
+    id="maskT3"
+    class="gallery-image"
+    alt="T3 Mask"
+>
+
 </div>
+
 
 <div class="gallery-card">
+
 <h3>T4 Mask</h3>
-<img id="maskT4" class="gallery-image" alt="T4 Mask">
+
+<img
+    id="maskT4"
+    class="gallery-image"
+    alt="T4 Mask"
+>
+
+</div>
+
+
+</div>
+
+</section>
+
+
+<!-- =================================================
+     TEMPORAL EXPLORER
+================================================= -->
+
+<section class="glass temporal-section">
+
+<h2>Multi-Temporal Change Explorer</h2>
+
+
+<p class="compare-subtitle">
+
+Move through T1 → T4 to inspect when a change first appears
+and whether it persists across later observations.
+
+</p>
+
+
+<div
+    id="temporalTrack"
+    class="temporal-track"
+>
+
+
+<button
+    class="temporal-node active"
+    data-index="0"
+>
+
+<span class="temporal-dot"></span>
+
+<strong>T1</strong>
+
+<small>Baseline</small>
+
+</button>
+
+
+<div class="temporal-line"></div>
+
+
+<button
+    class="temporal-node"
+    data-index="1"
+>
+
+<span class="temporal-dot"></span>
+
+<strong>T2</strong>
+
+<small>Observation</small>
+
+</button>
+
+
+<div class="temporal-line"></div>
+
+
+<button
+    class="temporal-node"
+    data-index="2"
+>
+
+<span class="temporal-dot"></span>
+
+<strong>T3</strong>
+
+<small>Observation</small>
+
+</button>
+
+
+<div class="temporal-line"></div>
+
+
+<button
+    class="temporal-node"
+    data-index="3"
+>
+
+<span class="temporal-dot"></span>
+
+<strong>T4</strong>
+
+<small>Latest</small>
+
+</button>
+
+</div>
+
+
+<div class="temporal-slider-wrapper">
+
+<span>T1</span>
+
+<input
+    type="range"
+    id="temporalSlider"
+    min="0"
+    max="3"
+    step="1"
+    value="0"
+>
+
+<span>T4</span>
+
+</div>
+
+
+<div class="temporal-viewer">
+
+
+<div class="temporal-image-area">
+
+<img
+    id="temporalImage"
+    class="temporal-main-image"
+    alt="Temporal satellite observation"
+>
+
+
+<div class="temporal-image-badge">
+
+<span id="temporalCurrentLabel">
+T1
+</span>
+
+</div>
+
+
+<div
+    id="temporalStatusBadge"
+    class="temporal-status-badge"
+>
+
+WAITING FOR ANALYSIS
+
+</div>
+
+</div>
+
+
+<div class="temporal-view-controls">
+
+
+<button
+    class="temporal-view-button active"
+    data-view="original"
+>
+Original
+</button>
+
+
+<button
+    class="temporal-view-button"
+    data-view="mask"
+>
+AI Mask
+</button>
+
+
+<button
+    class="temporal-view-button"
+    data-view="overlay"
+>
+Change Overlay
+</button>
+
+
+</div>
+
+
+<div class="temporal-info-grid">
+
+
+<div class="temporal-info-card">
+
+<span>Observation</span>
+
+<strong id="temporalObservation">
+T1
+</strong>
+
+</div>
+
+
+<div class="temporal-info-card">
+
+<span>Change Status</span>
+
+<strong id="temporalChangeStatus">
+--
+</strong>
+
+</div>
+
+
+<div class="temporal-info-card">
+
+<span>First Detected</span>
+
+<strong id="temporalFirstDetected">
+--
+</strong>
+
+</div>
+
+
+<div class="temporal-info-card">
+
+<span>GeoTrust Score</span>
+
+<strong id="temporalTrustScore">
+--
+</strong>
+
+</div>
+
+
+</div>
+
+
+<div class="temporal-navigation">
+
+
+<button id="temporalPrevious">
+← Previous
+</button>
+
+
+<div id="temporalPosition">
+Observation 1 of 4
+</div>
+
+
+<button id="temporalNext">
+Next →
+</button>
+
+
 </div>
 
 </div>
 
 </section>
 
-<section class="glass">
 
-<h2>Change Timeline</h2>
+<!-- =================================================
+     MAP RESULTS
+================================================= -->
 
-<div id="timeline" class="timeline"></div>
+<section
+    class="glass"
+    id="mapResultsSection"
+>
+
+<div class="map-header">
+
+<div>
+
+<h2>GeoTrust Intelligence Map</h2>
+
+<p class="compare-subtitle">
+
+Explore geographically referenced GeoTrust analyses.
+Select a marker to inspect its satellite evidence.
+
+</p>
+
+</div>
+
+
+<button
+    id="refreshMapButton"
+    class="secondary-button"
+>
+Refresh Analyses
+</button>
+
+</div>
+
+
+<div class="map-layout">
+
+
+<div
+    id="resultsMap"
+    class="results-map"
+></div>
+
+
+<div
+    id="mapAnalysisPanel"
+    class="map-analysis-panel"
+>
+
+
+<div class="map-empty-state">
+
+<h3>Select an Analysis</h3>
+
+<p>
+Click a GeoTrust marker on the map to inspect its
+verification result.
+</p>
+
+</div>
+
+
+<div
+    id="mapSelectedAnalysis"
+    class="map-selected-analysis"
+>
+
+
+<span
+    id="mapSelectedStatus"
+    class="map-status"
+>
+--
+</span>
+
+
+<h3 id="mapSelectedLocation">
+--
+</h3>
+
+
+<div class="map-preview">
+
+<img
+    id="mapPreviewImage"
+    alt="Satellite preview"
+>
+
+</div>
+
+
+<div class="map-metrics">
+
+
+<div>
+
+<span>GeoTrust Score</span>
+
+<strong id="mapSelectedScore">
+--
+</strong>
+
+</div>
+
+
+<div>
+
+<span>First Change</span>
+
+<strong id="mapSelectedFirstChange">
+--
+</strong>
+
+</div>
+
+
+<div>
+
+<span>Persistence</span>
+
+<strong id="mapSelectedPersistence">
+--
+</strong>
+
+</div>
+
+
+<div>
+
+<span>Sensor</span>
+
+<strong id="mapSelectedSensor">
+--
+</strong>
+
+</div>
+
+<div>
+
+<span>Coordinates</span>
+
+<strong id="mapSelectedCoordinates">
+--
+</strong>
+
+</div>
+
+
+</div>
+
+
+<button
+    id="openFullAnalysis"
+    class="map-open-button"
+>
+Open Full Analysis
+</button>
+
+
+</div>
+
+</div>
+
+</div>
+
+
+<!-- =================================================
+     NON-GEOREFERENCED / DATASET ANALYSES
+================================================= -->
+
+<div
+    id="datasetAnalysesSection"
+    class="dataset-analyses"
+>
+
+    <div class="dataset-analyses-header">
+
+        <h3>Non-Georeferenced Analyses</h3>
+
+        <p>
+            Benchmark or dataset-based analyses (e.g. LEVIR-CD samples)
+            that were run without map coordinates. These do not appear
+            on the Intelligence Map above.
+        </p>
+
+    </div>
+
+    <div
+        id="datasetAnalysesList"
+        class="dataset-analyses-list"
+    ></div>
+
+</div>
 
 </section>
+
+
+<!-- =================================================
+     SUMMARY
+================================================= -->
 
 <section class="glass">
 
 <h2>AI Decision Summary</h2>
 
 <p class="explanation">
-GeoTrust verifies satellite changes using AI-based change detection,
-temporal persistence,
-spatial consistency,
-and image quality assessment.
+
+GeoTrust verifies satellite changes using AI-based change
+detection, temporal persistence, spatial consistency,
+image quality assessment and, when available, geographically
+referenced evidence. Analyses without known coordinates are
+clearly reported as non-georeferenced rather than assigned a
+fabricated location.
+
 </p>
 
 </section>
 
+
 </div>
 
+
 <footer>
+
 GeoTrust AI • Smart India Hackathon 2026
+
 </footer>
 
-<script src="script.js?v=30"></script>
+
+<!-- Leaflet -->
+
+<script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+></script>
+
+
+<script src="script.js?v=63"></script>
 
 </body>
+
 </html>
