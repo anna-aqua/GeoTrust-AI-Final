@@ -1,0 +1,27 @@
+{
+  "method": "shared_sequence_percentile",
+  "percentiles": {
+    "lower": 2,
+    "upper": 98
+  },
+  "rgb_lower": {
+    "red": 173.0,
+    "green": 337.0,
+    "blue": 64.0
+  },
+  "rgb_upper": {
+    "red": 1942.0,
+    "green": 1600.0,
+    "blue": 1266.0
+  },
+  "output_size": [
+    256,
+    256
+  ],
+  "files": {
+    "T1": "data\\model_ready\\T1.png",
+    "T2": "data\\model_ready\\T2.png",
+    "T3": "data\\model_ready\\T3.png",
+    "T4": "data\\model_ready\\T4.png"
+  }
+}

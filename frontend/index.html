@@ -37,8 +37,16 @@
 
 <link
     rel="stylesheet"
-    href="style.css?v=70"
+    href="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css"
+/>
+
+<link
+    rel="stylesheet"
+    href="style.css?v=71"
 >
+
+<!-- Landing and workspace share the complete style.css theme. -->
+<script src="landing.js?v=1" defer></script>
 
 </head>
 
@@ -51,115 +59,109 @@
 <!-- =================================================
      GEOTRUST LANDING / PRODUCT HERO
 ================================================= -->
-<section class="landing-shell satellite-landing" id="top">
+<section class="gt-home" id="top" aria-label="GeoTrust AI overview">
+    <div class="gth-hero">
+        <img class="gth-hero-image" src="hero-satellite.jpg" alt="" fetchpriority="high">
+        <div class="gth-hero-grid" aria-hidden="true"></div>
+        <div class="gth-orbit" aria-hidden="true"></div>
+        <span class="gth-point gth-point-one" aria-hidden="true"></span>
+        <span class="gth-point gth-point-two" aria-hidden="true"></span>
+        <span class="gth-point gth-point-three" aria-hidden="true"></span>
 
-    <div class="sat-hero">
-        <img class="sat-hero__image" src="hero-satellite.jpg" alt="Aerial satellite imagery used as a visual introduction to GeoTrust AI">
-        <div class="sat-hero__shade"></div>
-        <div class="sat-hero__grid" aria-hidden="true"></div>
-        <div class="sat-hero__scan" aria-hidden="true"></div>
-
-        <nav class="sat-nav" aria-label="Primary navigation">
-            <a class="sat-brand" href="#top" aria-label="GeoTrust AI home">
-                <svg class="sat-brand__mark" viewBox="0 0 32 32" aria-hidden="true">
-                    <path d="M16 3.5 27 9.8v12.4L16 28.5 5 22.2V9.8Z" fill="none" stroke="currentColor" stroke-width="1.8"/>
-                    <path d="M8.4 18.9c4.4-5.7 10.5-8.3 15.5-6.8M12.1 7.1c-.2 7.9 3.2 13.8 10.2 17.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-                    <circle cx="22.8" cy="10.4" r="2.2" fill="currentColor"/>
-                </svg>
+        <nav class="gth-nav gth-wrap" aria-label="Primary navigation">
+            <a class="gth-brand" href="#top" aria-label="GeoTrust AI home">
+                <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3.5 27 9.8v12.4L16 28.5 5 22.2V9.8Z"/><path d="M8.4 18.9c4.4-5.7 10.5-8.3 15.5-6.8M12.1 7.1c-.2 7.9 3.2 13.8 10.2 17.5"/><circle cx="22.8" cy="10.4" r="2"/></svg>
                 <span>GEOTRUST <b>AI</b></span>
             </a>
-
-            <div class="sat-nav__links">
-                <a class="is-active" href="#top">Home</a>
-                <a href="#analysisWorkspace">Analyze</a>
-                <a href="#reportSection">Evidence</a>
-                <a href="#temporalExplorerSection">Timeline</a>
-                <a href="#mapResultsSection">Map</a>
+            <button class="gth-menu-toggle" type="button" aria-expanded="false" aria-controls="gth-navigation" aria-label="Open navigation" hidden><span></span><span></span></button>
+            <div class="gth-nav-links" id="gth-navigation">
+                <a href="#top">Overview</a>
+                <a href="#landingWorkflow">Workflow</a>
+                <a href="#landingEvidence">Evidence</a>
+                <a href="#landingTechnology">Technology</a>
             </div>
-
-            <a class="sat-nav__cta" href="#analysisWorkspace">Open Workspace</a>
+            <a class="gth-button gth-nav-cta" href="#analysisWorkspace">OPEN WORKSPACE <span aria-hidden="true">↗</span></a>
         </nav>
 
-        <div class="sat-marker sat-marker--a" aria-hidden="true"><i></i></div>
-        <div class="sat-marker sat-marker--b" aria-hidden="true"><i></i></div>
-        <div class="sat-marker sat-marker--c" aria-hidden="true"><i></i></div>
-        <div class="sat-marker sat-marker--d" aria-hidden="true"><i></i></div>
-        <div class="sat-marker sat-marker--e" aria-hidden="true"><i></i></div>
-
-        <div class="sat-hero__copy">
-            <p class="sat-kicker">SMART INDIA HACKATHON 2026 • GEOINT PLATFORM</p>
-            <h1>DETECT CHANGE<br>FROM ABOVE</h1>
-            <p>
-                Multi-temporal satellite intelligence that shows when change appears,
-                whether it persists, and how strong the supporting evidence is.
-            </p>
-            <a href="#analysisWorkspace">RUN GEOTRUST ANALYSIS</a>
-        </div>
-
-        <div class="sat-hero__telemetry" aria-hidden="true">
-            <span>OPTICAL / MULTI-TEMPORAL</span>
-            <span>T1 → T4</span>
-            <span>EVIDENCE-DRIVEN</span>
-        </div>
-    </div>
-
-    <div class="sat-feature-shelf">
-        <div class="sat-section-head">
-            <div>
-                <span>MISSION WORKSPACE</span>
-                <h2>Intelligence Modules</h2>
+        <div class="gth-hero-copy gth-wrap">
+            <p class="gth-label"><span class="gth-status-dot" aria-hidden="true"></span> SMART INDIA HACKATHON 2026 <span class="gth-label-divider">/</span> GEOINT PLATFORM</p>
+            <h1>DETECT CHANGE.<br> <span>VERIFY THE EVIDENCE.</span></h1>
+            <p class="gth-hero-description">Multi-temporal satellite intelligence that identifies when change first appears, whether it persists, and how strongly the available evidence supports it.</p>
+            <div class="gth-actions">
+                <a class="gth-button" href="#analysisWorkspace">OPEN WORKSPACE <span aria-hidden="true">↗</span></a>
+                <a class="gth-button gth-button-secondary" href="#landingWorkflow">HOW IT WORKS <span aria-hidden="true">↓</span></a>
             </div>
-            <a href="#analysisWorkspace">Open full workspace →</a>
+            <ul class="gth-status" aria-label="Platform capabilities">
+                <li>LIVE ARCHIVE</li><li>SENTINEL-2</li><li>MULTI-TEMPORAL</li><li>HUMAN REVIEW</li>
+            </ul>
         </div>
-
-        <div class="sat-feature-grid">
-            <a class="sat-feature-card" href="#analysisWorkspace">
-                <div class="sat-feature-card__media">
-                    <img src="feature-baseline.jpg" alt="Aerial baseline imagery">
-                    <span class="sat-feature-icon">T1</span>
-                </div>
-                <div class="sat-feature-card__copy">
-                    <strong>Multi-Temporal Input</strong>
-                    <span>Upload T1–T4 observations from the same scene.</span>
-                </div>
-            </a>
-
-            <a class="sat-feature-card" href="#reportSection">
-                <div class="sat-feature-card__media">
-                    <img src="feature-change.jpg" alt="Aerial change imagery">
-                    <span class="sat-feature-icon">AI</span>
-                </div>
-                <div class="sat-feature-card__copy">
-                    <strong>Change Evidence</strong>
-                    <span>Review detection, confidence, quality and consistency.</span>
-                </div>
-            </a>
-
-            <a class="sat-feature-card" href="#temporalExplorerSection">
-                <div class="sat-feature-card__media">
-                    <img src="feature-temporal.jpg" alt="Aerial imagery for temporal comparison">
-                    <span class="sat-feature-icon">T4</span>
-                </div>
-                <div class="sat-feature-card__copy">
-                    <strong>Temporal Persistence</strong>
-                    <span>Inspect first appearance and persistence through time.</span>
-                </div>
-            </a>
-
-            <a class="sat-feature-card" href="#mapResultsSection">
-                <div class="sat-feature-card__media sat-feature-card__media--overlay">
-                    <img src="feature-overlay.png" alt="Detected change overlay">
-                    <span class="sat-feature-icon">MAP</span>
-                </div>
-                <div class="sat-feature-card__copy">
-                    <strong>Spatial Intelligence</strong>
-                    <span>Explore user-provided geographic reference separately.</span>
-                </div>
-            </a>
-        </div>
+        <div class="gth-hero-foot gth-wrap"><span>OBSERVE <i>→</i> VERIFY <i>→</i> DECIDE</span><span>OPTICAL IMAGERY <i>/</i> MULTI-TEMPORAL INTELLIGENCE</span></div>
     </div>
 
+    <section class="gth-section gth-wrap" id="landingWorkflow" aria-labelledby="gth-workflow-title">
+        <div class="gth-section-heading">
+            <div><p class="gth-label">01 / MISSION WORKFLOW</p><h2 id="gth-workflow-title">From observation to decision.</h2></div>
+            <p>One analyst workflow.<br> Every stage builds the evidence.</p>
+        </div>
+        <ol class="gth-workflow">
+            <li><span class="gth-step-number">01</span><h3>DISCOVER</h3><p>Select AOI and retrieve satellite observations.</p></li>
+            <li><span class="gth-step-number">02</span><h3>ALIGN TIME</h3><p>Organize scenes chronologically and recommend T1–T4.</p></li>
+            <li><span class="gth-step-number">03</span><h3>ANALYZE</h3><p>Run change analysis on the selected sequence.</p></li>
+            <li><span class="gth-step-number">04</span><h3>VERIFY</h3><p>Determine first appearance, persistence, continuity and spatial coherence.</p></li>
+            <li><span class="gth-step-number">05</span><h3>REVIEW</h3><p>Inspect GeoTrust evidence and confirm or reject the result.</p></li>
+        </ol>
+    </section>
+
+    <section class="gth-band" aria-labelledby="gth-modules-title">
+        <div class="gth-wrap gth-section">
+            <div class="gth-section-heading"><div><p class="gth-label">INTELLIGENCE MODULES</p><h2 id="gth-modules-title">A clearer view of change.</h2></div><a class="gth-text-link" href="#analysisWorkspace">Explore the workspace <span aria-hidden="true">↗</span></a></div>
+            <div class="gth-modules">
+                <a class="gth-module" href="#satelliteArchiveSection"><div class="gth-module-image"><img src="feature-baseline.jpg" alt="Example aerial observations of open land and housing" loading="lazy" width="640" height="360"><span>01 / DISCOVERY</span></div><div class="gth-module-copy"><h3>MULTI-TEMPORAL OBSERVATIONS</h3><p>Retrieve and organize satellite imagery for the selected AOI across multiple dates.</p><span class="gth-module-link">Discover observations <i aria-hidden="true">↗</i></span></div></a>
+                <a class="gth-module" href="#satelliteArchiveSection"><div class="gth-module-image"><img src="feature-change.jpg" alt="Example aerial mosaic of observations for temporal comparison" loading="lazy" width="640" height="360"><span>02 / TEMPORAL SELECTION</span></div><div class="gth-module-copy"><h3>AUTO T1–T4</h3><p>Select representative baseline, stable, first-change and confirmation observations.</p><span class="gth-module-link">Organize the sequence <i aria-hidden="true">↗</i></span></div></a>
+                <a class="gth-module" href="#temporalExplorerSection"><div class="gth-module-image"><img src="feature-temporal.jpg" alt="Example aerial imagery showing land at different times" loading="lazy" width="640" height="360"><span>03 / VERIFICATION</span></div><div class="gth-module-copy"><h3>TEMPORAL PERSISTENCE</h3><p>Determine when change first appears and whether it continues across later observations.</p><span class="gth-module-link">Inspect temporal evidence <i aria-hidden="true">↗</i></span></div></a>
+                <a class="gth-module" href="#reportSection"><div class="gth-module-image gth-overlay-image"><img src="feature-overlay.png" alt="Illustrative red building overlay on aerial imagery" loading="lazy" width="256" height="256"><span>04 / EVIDENCE</span></div><div class="gth-module-copy"><h3>GEOTRUST REVIEW</h3><p>Combine supporting evidence into an explainable score and preserve the analyst decision.</p><span class="gth-module-link">Review the evidence <i aria-hidden="true">↗</i></span></div></a>
+            </div>
+        </div>
+    </section>
+
+    <section class="gth-section gth-wrap" id="landingEvidence" aria-labelledby="gth-temporal-title">
+        <div class="gth-section-heading"><div><p class="gth-label">02 / TEMPORAL EVIDENCE</p><h2 id="gth-temporal-title">A change is only the beginning.</h2></div><p>Follow its first appearance.<br> Check whether it persists.</p></div>
+        <div class="gth-temporal-panel">
+            <div class="gth-panel-caption"><span>THE T1–T4 SEQUENCE</span><span>CONCEPTUAL DIAGRAM</span></div>
+            <ol class="gth-timeline">
+                <li><div class="gth-scene gth-scene-baseline" aria-hidden="true"><span></span></div><div class="gth-timeline-node"></div><span class="gth-time">T1</span><h3>Baseline</h3><p>Establish the reference.</p></li>
+                <li><div class="gth-scene gth-scene-stable" aria-hidden="true"><span></span></div><div class="gth-timeline-node"></div><span class="gth-time">T2</span><h3>Stable</h3><p>Check the earlier state.</p></li>
+                <li class="gth-first-change"><div class="gth-scene gth-scene-change" aria-hidden="true"><span></span></div><div class="gth-timeline-node"></div><span class="gth-time">T3</span><h3>Change</h3><p>Earliest supported change.</p><span class="gth-appearance">↑ FIRST APPEARANCE</span></li>
+                <li><div class="gth-scene gth-scene-change" aria-hidden="true"><span></span></div><div class="gth-timeline-node"></div><span class="gth-time">T4</span><h3>Persists</h3><p>Verify in a later observation.</p></li>
+            </ol>
+            <p class="gth-panel-note">An illustrative sequence: actual appearance and persistence depend on the selected observations and their supporting evidence.</p>
+        </div>
+
+        <div class="gth-evidence-preview">
+            <figure class="gth-evidence-visual"><div class="gth-visual-top"><span>CHANGE OVERLAY</span><span class="gth-example-tag">ILLUSTRATIVE EXAMPLE</span></div><div class="gth-overlay-frame"><img src="feature-overlay.png" alt="Example aerial image with red overlays highlighting building footprints; not a live analysis result" loading="lazy" width="256" height="256"><span class="gth-image-corner gth-image-corner-a" aria-hidden="true"></span><span class="gth-image-corner gth-image-corner-b" aria-hidden="true"></span></div><figcaption><span><i></i> Example highlighted regions</span><span>VISUAL REFERENCE ONLY</span></figcaption></figure>
+            <div class="gth-evidence-copy"><p class="gth-label">GEOTRUST EVIDENCE</p><h2>Beyond a prediction.<br> Evidence you can inspect.</h2><p class="gth-evidence-intro">Review the supporting indicators together, then bring human judgment to the result.</p>
+                <dl class="gth-indicators"><div><dt>Persistence</dt><dd>Visible across later observations</dd></div><div><dt>Temporal continuity</dt><dd>Consistent support through time</dd></div><div><dt>Image quality</dt><dd>Usability of the available imagery</dd></div><div><dt>Spatial coherence</dt><dd>Consistency of the detected region</dd></div></dl>
+                <p class="gth-score-note">Prototype evidence score combining multiple supporting indicators.<br> <strong>Not a calibrated probability or accuracy measure.</strong></p>
+                <a class="gth-text-link" href="#reportSection">Inspect evidence in the workspace <span aria-hidden="true">↗</span></a>
+            </div>
+        </div>
+    </section>
+
+    <section class="gth-band" aria-labelledby="gth-why-title"><div class="gth-wrap gth-section">
+        <div class="gth-section-heading"><div><p class="gth-label">WHY GEOTRUST</p><h2 id="gth-why-title">Not just “what changed?”</h2></div><p>From a before–after prediction<br> to a multi-temporal evidence workflow.</p></div>
+        <div class="gth-why"><article><span aria-hidden="true">◎</span><h3>WHERE</h3><p>Geographic location of the detected change.</p></article><article><span aria-hidden="true">◷</span><h3>WHEN</h3><p>Earliest supported appearance.</p></article><article><span aria-hidden="true">→</span><h3>PERSISTENCE</h3><p>Whether the change remains visible over time.</p></article><article><span aria-hidden="true">≋</span><h3>EVIDENCE</h3><p>How strongly the observations support the candidate change.</p></article><article><span aria-hidden="true">✓</span><h3>ANALYST DECISION</h3><p>Human confirmation or rejection with provenance.</p></article></div>
+    </div></section>
+
+    <section class="gth-section gth-wrap" id="landingTechnology" aria-labelledby="gth-sources-title">
+        <div class="gth-section-heading"><div><p class="gth-label">03 / SUPPORTED SOURCES</p><h2 id="gth-sources-title">Multiple sources. One workflow.</h2></div><p>Live Sentinel-2 discovery.<br> Compatible optical imagery uploads.</p></div>
+        <div class="gth-sources"><article><span class="gth-source-type">OPTICAL</span><h3>Sentinel-2</h3><p>Live archive + upload</p></article><article><span class="gth-source-type">OPTICAL</span><h3>Landsat Collection 2</h3><p>Compatible imagery upload</p></article><article><span class="gth-source-type">OPEN GEOSPATIAL IMAGERY</span><h3>Bhuvan</h3><p>Supported optical exports</p></article><article class="gth-source-experimental"><span class="gth-source-type">SAR — EXPERIMENTAL</span><h3>Sentinel-1</h3><p>Registered; SAR analysis unavailable</p></article></div>
+        <div class="gth-pipeline"><p class="gth-label">THE GEOTRUST PIPELINE</p><ol><li>Satellite Archive</li><li>AOI</li><li>T1–T4</li><li>Change Analysis</li><li>Temporal Verification</li><li>GeoTrust Evidence</li><li>Analyst Review</li></ol></div>
+    </section>
+
+    <section class="gth-final" aria-labelledby="gth-final-title"><div class="gth-wrap"><p class="gth-label">OBSERVATIONS INTO UNDERSTANDING</p><h2 id="gth-final-title">TURN SATELLITE CHANGE INTO<br> <span>EXPLAINABLE EVIDENCE.</span></h2><p>Discover, verify and review multi-temporal change within one analyst workflow.</p><a class="gth-button" href="#analysisWorkspace">OPEN GEOTRUST WORKSPACE <span aria-hidden="true">↗</span></a></div></section>
+    <div class="gth-footer gth-wrap"><span>GEOTRUST <b>AI</b> <i>/</i> SMART INDIA HACKATHON 2026</span><a href="#top">BACK TO OVERVIEW ↑</a></div>
 </section>
+
 
 <div class="container app-shell">
 
@@ -174,6 +176,730 @@
         attach known coordinates or explicitly mark benchmark imagery as non-georeferenced.
     </p>
 </div>
+
+<!-- =================================================
+     SATELLITE ARCHIVE SEARCH
+================================================= -->
+
+<section
+    class="glass satellite-search-section"
+    id="satelliteArchiveSection"
+>
+
+    <span class="section-eyebrow">
+        01 • LIVE SATELLITE ARCHIVE
+    </span>
+
+    <h2>Search Satellite Imagery</h2>
+
+    <p class="compare-subtitle">
+        Select an area of interest and time range.
+        GeoTrust searches live Sentinel-2 observations
+        and filters them by geographic coverage,
+        acquisition date and cloud cover.
+    </p>
+
+
+    <div class="archive-mode-tabs">
+
+        <button
+            type="button"
+            id="archiveModeButton"
+            class="archive-mode-button active"
+        >
+            Satellite Archive
+        </button>
+
+        <button
+            type="button"
+            id="manualModeButton"
+            class="archive-mode-button"
+        >
+            Manual Upload
+        </button>
+
+    </div>
+
+
+    <div class="satellite-search-grid">
+
+        <div class="location-field">
+
+            <label for="semanticQuery">
+                Semantic Search
+            </label>
+
+            <input
+                type="text"
+                id="semanticQuery"
+                placeholder="Example: new road construction"
+            >
+
+        </div>
+
+
+        <div class="location-field">
+
+            <label for="archiveStartDate">
+                Start Date
+            </label>
+
+            <input
+                type="date"
+                id="archiveStartDate"
+                value="2023-01-01"
+            >
+
+        </div>
+
+
+        <div class="location-field">
+
+            <label for="archiveEndDate">
+                End Date
+            </label>
+
+            <input
+                type="date"
+                id="archiveEndDate"
+                value="2026-01-01"
+            >
+
+        </div>
+
+
+        <div class="location-field">
+
+            <label for="archiveCloud">
+                Maximum Cloud %
+            </label>
+
+            <input
+                type="number"
+                id="archiveCloud"
+                min="0"
+                max="100"
+                value="20"
+            >
+
+        </div>
+
+    </div>
+
+    <!-- =================================================
+        GLOBAL LOCATION EXPLORER
+    ================================================= -->
+
+    <div class="globe-explorer-section">
+
+        <div class="globe-explorer-header">
+
+            <div>
+                <span class="section-eyebrow">
+                    GLOBAL LOCATION EXPLORER
+                </span>
+
+                <h3>
+                    Find a Region on the Globe
+                </h3>
+
+                <p>
+                    Rotate and zoom the globe to locate a region,
+                    then transfer that location to the precise AOI map below.
+                </p>
+            </div>
+
+            <button
+                type="button"
+                id="useGlobeLocationButton"
+                class="secondary-button"
+                disabled
+            >
+                USE THIS LOCATION
+            </button>
+
+        </div>
+
+        <!-- =========================================
+            GLOBE LOCATION SEARCH
+        ========================================== -->
+
+        <div class="globe-search-bar">
+
+            <input
+                type="text"
+                id="globeSearchInput"
+                placeholder="Search city, state or country — e.g. Pune, Leh, Rajasthan"
+                autocomplete="off"
+            >
+
+            <button
+                type="button"
+                id="globeSearchButton"
+            >
+                SEARCH LOCATION
+            </button>
+
+        </div>
+
+        <p
+            id="globeSearchStatus"
+            class="globe-search-status"
+        ></p>
+
+        <div
+            id="geoTrustGlobe"
+            class="geotrust-globe"
+        ></div>
+
+
+        <div class="globe-location-readout">
+
+            <div>
+                <span>Selected Latitude</span>
+                <strong id="globeLatitude">
+                    --
+                </strong>
+            </div>
+
+            <div>
+                <span>Selected Longitude</span>
+                <strong id="globeLongitude">
+                    --
+                </strong>
+            </div>
+
+            <div>
+                <span>Location</span>
+                <strong id="globeLocationName">
+                    Click the globe
+                </strong>
+            </div>
+
+        </div>
+
+    </div>
+    
+
+
+
+    <div class="archive-map-header">
+
+        <div>
+
+            <h3>Area of Interest</h3>
+
+            <p>
+                Draw a rectangular AOI on the map
+                for satellite archive retrieval.
+            </p>
+
+        </div>
+
+
+        <button
+            type="button"
+            id="clearArchiveAoi"
+            class="secondary-button"
+        >
+            Clear AOI
+        </button>
+
+    </div>
+
+
+    <div
+        id="archiveMap"
+        class="archive-map"
+    ></div>
+
+
+    <div class="archive-aoi-values">
+
+        <div>
+            <span>West</span>
+            <strong id="archiveWest">--</strong>
+        </div>
+
+        <div>
+            <span>South</span>
+            <strong id="archiveSouth">--</strong>
+        </div>
+
+        <div>
+            <span>East</span>
+            <strong id="archiveEast">--</strong>
+        </div>
+
+        <div>
+            <span>North</span>
+            <strong id="archiveNorth">--</strong>
+        </div>
+
+    </div>
+
+
+    <div class="archive-search-action">
+
+        <button
+            type="button"
+            id="searchSatelliteButton"
+        >
+            SEARCH LIVE SATELLITE IMAGERY
+        </button>
+
+        <p id="satelliteSearchStatus">
+            Select an AOI to begin.
+        </p>
+
+    </div>
+
+
+    <!-- =============================================
+         LIVE OBSERVATIONS
+    ============================================== -->
+
+    <div
+        id="satelliteResults"
+        class="satellite-results"
+    >
+
+        <div class="satellite-results-header">
+
+            <div>
+
+                <span>LIVE OBSERVATIONS</span>
+
+                <strong id="satelliteResultCount">
+                    0 scenes
+                </strong>
+
+            </div>
+
+        </div>
+
+
+        <div
+            id="satelliteTimeline"
+            class="satellite-timeline"
+        ></div>
+
+
+        <!-- =========================================
+             AUTOMATIC TEMPORAL SELECTION
+        ========================================== -->
+
+        <div
+            id="autoSelectionPanel"
+            class="auto-selection-panel"
+        >
+
+            <div class="auto-selection-header">
+
+                <div>
+
+                    <span>
+                        AUTOMATIC TEMPORAL SELECTION
+                    </span>
+
+                    <h3>
+                        Recommended T1–T4 Sequence
+                    </h3>
+
+                    <p>
+                        GeoTrust recommends four clear observations
+                        distributed across the selected time range.
+                    </p>
+
+                </div>
+
+
+                <button
+                    type="button"
+                    id="autoSelectTimelineButton"
+                >
+                    AUTO SELECT T1–T4
+                </button>
+
+            </div>
+
+
+            <div
+                id="autoSelectedScenes"
+                class="auto-selected-scenes"
+            >
+
+                <div class="auto-scene-placeholder">
+                    <strong>T1</strong>
+                    <span>Waiting for selection</span>
+                </div>
+
+                <div class="auto-scene-placeholder">
+                    <strong>T2</strong>
+                    <span>Waiting for selection</span>
+                </div>
+
+                <div class="auto-scene-placeholder">
+                    <strong>T3</strong>
+                    <span>Waiting for selection</span>
+                </div>
+
+                <div class="auto-scene-placeholder">
+                    <strong>T4</strong>
+                    <span>Waiting for selection</span>
+                </div>
+
+            </div>
+
+
+            <div
+                id="autoSelectionActions"
+                class="auto-selection-actions"
+            >
+
+                <button
+                    type="button"
+                    id="acceptAutoSelection"
+                    disabled
+                >
+                    ACCEPT SEQUENCE
+                </button>
+
+                <button
+                    type="button"
+                    id="modifyAutoSelection"
+                    class="secondary-button"
+                    disabled
+                >
+                    MODIFY
+                </button>
+
+            </div>
+
+
+            <!-- =====================================
+                 LIVE SENTINEL ANALYSIS RESULT
+            ====================================== -->
+
+            <div
+                id="liveSentinelResult"
+                class="live-sentinel-result"
+                style="display:none;"
+            >
+
+                <div class="live-result-header">
+
+                    <span>
+                        LIVE SENTINEL-2 ANALYSIS
+                    </span>
+
+                    <h3>
+                        Persistent Spectral Change Evidence
+                    </h3>
+
+                    <p>
+                        Multi-temporal vegetation-loss candidate
+                        screening across the accepted T1–T4 sequence.
+                    </p>
+
+                </div>
+
+
+                <div class="live-result-metrics">
+
+                    <div>
+                        <span>REFINED CHANGE</span>
+                        <strong id="liveRefinedChange">
+                            --
+                        </strong>
+                    </div>
+
+                    <div>
+                        <span>CANDIDATE AREA</span>
+                        <strong id="liveCandidateArea">
+                            --
+                        </strong>
+                    </div>
+
+                    <div>
+                        <span>COHERENT REGIONS</span>
+                        <strong id="liveCandidateRegions">
+                            --
+                        </strong>
+                    </div>
+
+                    <div>
+                        <span>RAW CHANGE</span>
+                        <strong id="liveRawChange">
+                            --
+                        </strong>
+                    </div>
+
+                </div>
+
+                <!-- =========================================
+                LIVE TEMPORAL EVIDENCE
+            ========================================== -->
+
+            <div class="live-temporal-evidence">
+
+                <div class="live-temporal-heading">
+
+                    <span>
+                        TEMPORAL EVIDENCE
+                    </span>
+
+                    <h4>
+                        Change Persistence Through Time
+                    </h4>
+
+                </div>
+
+
+                <div class="live-temporal-metrics">
+
+                    <div>
+                        <span>FIRST APPEARANCE</span>
+
+                        <strong id="liveFirstAppearance">
+                            --
+                        </strong>
+                    </div>
+
+
+                    <div>
+                        <span>PERSISTENCE TO T4</span>
+
+                        <strong id="livePersistence">
+                            --
+                        </strong>
+                    </div>
+
+
+                    <div>
+                        <span>CONTINUOUS T2–T4</span>
+
+                        <strong id="liveContinuousPersistence">
+                            --
+                        </strong>
+                    </div>
+
+                </div>
+
+
+                <div
+                    id="liveTemporalTimeline"
+                    class="live-temporal-timeline"
+                >
+
+                    <div class="live-temporal-node">
+                        <strong>T1</strong>
+                        <span>Baseline</span>
+                    </div>
+
+                    <div class="live-temporal-line"></div>
+
+                    <div class="live-temporal-node">
+                        <strong>T2</strong>
+                        <span>--</span>
+                    </div>
+
+                    <div class="live-temporal-line"></div>
+
+                    <div class="live-temporal-node">
+                        <strong>T3</strong>
+                        <span>--</span>
+                    </div>
+
+                    <div class="live-temporal-line"></div>
+
+                    <div class="live-temporal-node">
+                        <strong>T4</strong>
+                        <span>--</span>
+                    </div>
+
+                </div>
+
+</div>
+                <!-- =========================================
+                    LIVE GEOTRUST EVIDENCE SCORE
+                ========================================== -->
+
+                <div class="live-geotrust-score">
+
+                    <div class="live-score-heading">
+
+                        <span>
+                            GEOTRUST EVIDENCE SCORE
+                        </span>
+
+                        <h4>
+                            Explainable Live Evidence Assessment
+                        </h4>
+
+                        <p>
+                            Prototype evidence score combining temporal persistence,
+                            continuity, image quality and spatial coherence.
+                        </p>
+
+                    </div>
+
+
+                    <div class="live-score-summary">
+
+                        <div class="live-score-value">
+
+                            <strong id="liveGeoTrustScore">
+                                --
+                            </strong>
+
+                            <span>
+                                / 100
+                            </span>
+
+                        </div>
+
+
+                        <div
+                            id="liveGeoTrustStatus"
+                            class="live-score-status"
+                        >
+                            WAITING
+                        </div>
+
+                    </div>
+
+
+                    <div class="live-score-components">
+
+                        <div>
+                            <span>PERSISTENCE</span>
+                            <strong id="liveScorePersistence">
+                                --
+                            </strong>
+                        </div>
+
+
+                        <div>
+                            <span>TEMPORAL CONTINUITY</span>
+                            <strong id="liveScoreContinuity">
+                                --
+                            </strong>
+                        </div>
+
+
+                        <div>
+                            <span>IMAGE QUALITY</span>
+                            <strong id="liveScoreQuality">
+                                --
+                            </strong>
+                        </div>
+
+
+                        <div>
+                            <span>SPATIAL COHERENCE</span>
+                            <strong id="liveScoreSpatial">
+                                --
+                            </strong>
+                        </div>
+
+                    </div>
+
+
+                    <div class="live-score-disclaimer">
+
+                        Prototype evidence score —
+                        not a calibrated probability or accuracy measure.
+
+                    </div>
+
+                </div>
+                
+                <div class="analyst-review-panel">
+
+                <div class="analyst-review-heading">
+                    <span>ANALYST REVIEW</span>
+
+                    <h4>Human-in-the-Loop Decision</h4>
+
+                    <p>
+                        Review the GeoTrust evidence and confirm or reject
+                        the detected change.
+                    </p>
+                </div>
+
+                <div class="analyst-review-input">
+
+                    <label for="analystNote">
+                        Analyst Note
+                    </label>
+
+                    <textarea
+                        id="analystNote"
+                        placeholder="Add an optional observation or reason..."
+                        rows="4"
+                    ></textarea>
+
+                </div>
+
+                <div class="analyst-review-actions">
+
+                    <button
+                        type="button"
+                        id="confirmChange"
+                        class="review-btn confirm-btn"
+                    >
+                        ✓ CONFIRM CHANGE
+                    </button>
+
+                    <button
+                        type="button"
+                        id="rejectChange"
+                        class="review-btn reject-btn"
+                    >
+                        ✕ REJECT CHANGE
+                    </button>
+
+                </div>
+
+                <div
+                    id="reviewStatus"
+                    class="analyst-review-status"
+                >
+                    No analyst decision recorded.
+                </div>
+
+            </div>
+
+
+                <div class="live-overlay-section">
+
+                <div class="live-overlay-heading">
+                    <span>SPATIAL EVIDENCE</span>
+                    <h4>Persistent Change Candidate Overlay</h4>
+                </div>
+
+                <div class="live-overlay-frame">
+                    <img
+                        id="liveSentinelOverlay"
+                        alt="Sentinel-2 persistent vegetation-loss candidate overlay"
+                    >
+                </div>
+
+</div>
+
+                <div class="live-result-note">
+                    Candidate spectral change only —
+                    not confirmed land-cover change.
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</section>
 
 <!-- =================================================
      UPLOAD
@@ -1485,8 +2211,14 @@ GeoTrust AI • Smart India Hackathon 2026
         if (window.innerWidth >= 940) closeMenu();
     });
 })();
+
+
+
 </script>
 
+<script
+    src="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.js"
+></script>
 
 <!-- Leaflet -->
 

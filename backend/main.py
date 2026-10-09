@@ -18,7 +18,20 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from temporal.run_timeline import run_geotrust_analysis
+from pydantic import BaseModel
 
+from backend.services.stac_service import (
+    search_sentinel2,
+    get_sentinel2_scene_assets
+)
+from backend.services.sentinel_pipeline import (
+    run_sentinel_geotrust_pipeline
+)
+from ai.semantic_retrieval import (
+    rank_scenes_semantically
+)
+from datetime import datetime
+from pydantic import BaseModel
 
 # =====================================================
 # CONFIGURATION
@@ -109,6 +122,7 @@ VALID_GEOREFERENCE_METHODS = {
     GEOREFERENCE_METHOD_MANUAL,
     GEOREFERENCE_METHOD_UNKNOWN
 }
+
 
 
 # =====================================================
@@ -386,6 +400,9 @@ def normalize_location(result):
         "sample_name": sample_name
     }
 
+from datetime import datetime
+from pydantic import BaseModel
+
 
 # =====================================================
 # SENSOR VALIDATION
@@ -406,8 +423,41 @@ def get_sensor_config(sensor_type):
         )
 
     return sensor_type, SENSOR_CONFIG[sensor_type]
+from typing import List, Optional
+# satellite search req model
+class SatelliteSearchRequest(BaseModel):
+    west: float
+    south: float
+    east: float
+    north: float
+
+    start_date: str
+    end_date: str
+
+    max_cloud: float = 20
+    max_items: int = 1000
+
+class ArchiveScene(BaseModel):
+    id: str
+    date: str
+    tile: Optional[str] = None
+    cloud_cover: Optional[float] = None
+    thumbnail: Optional[str] = None
+    temporal_label: str
 
 
+class ArchiveSequenceRequest(BaseModel):
+    west: float
+    south: float
+    east: float
+    north: float
+
+    scenes: List[ArchiveScene]
+
+class SemanticSearchRequest(BaseModel):
+    query: str
+    scenes: list[dict]
+    top_k: int = 8
 # =====================================================
 # APPLICATION
 # =====================================================
@@ -421,6 +471,99 @@ app = FastAPI(
 # =====================================================
 # STATIC FILES
 # =====================================================
+
+
+
+
+class AnalystReview(BaseModel):
+    decision: str
+    note: str = ""
+
+
+@app.post("/analysis/{analysis_id}/review")
+def review_analysis(
+    analysis_id: str,
+    review: AnalystReview
+):
+
+    if review.decision not in [
+        "CONFIRMED",
+        "REJECTED"
+    ]:
+        raise HTTPException(
+            status_code=400,
+            detail="Decision must be CONFIRMED or REJECTED"
+        )
+
+    safe_analysis_id = os.path.basename(
+        analysis_id
+    )
+
+    if safe_analysis_id != analysis_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid analysis ID"
+        )
+
+    standard_result_file = os.path.join(
+    RESULTS_DIR,
+    analysis_id,
+    "result.json"
+)
+
+    live_result_file = os.path.join(
+        RESULTS_DIR,
+        "live_satellite",
+        analysis_id,
+        "result.json"
+    )
+
+    if os.path.isfile(standard_result_file):
+
+        result_file = standard_result_file
+
+    elif os.path.isfile(live_result_file):
+
+        result_file = live_result_file
+
+    else:
+
+        raise HTTPException(
+            status_code=404,
+            detail="Analysis not found"
+        )
+
+    with open(
+        result_file,
+        "r",
+        encoding="utf-8"
+    ) as file:
+
+        result = json.load(file)
+
+    result["analyst_review"] = {
+        "decision": review.decision,
+        "note": review.note,
+        "timestamp": datetime.now().isoformat()
+    }
+
+    with open(
+        result_file,
+        "w",
+        encoding="utf-8"
+    ) as file:
+
+        json.dump(
+            result,
+            file,
+            indent=4
+        )
+
+    return {
+        "success": True,
+        "analyst_review":
+            result["analyst_review"]
+    }
 
 app.mount(
     "/uploads",
@@ -486,6 +629,336 @@ def get_sensors():
         "sensors": sensors
     }
 
+@app.post("/satellite/semantic-search")
+def semantic_satellite_search(
+    request: SemanticSearchRequest
+):
+    """
+    Rank already-retrieved Sentinel-2 observations
+    using text-image semantic similarity.
+
+    Semantic ranking is performed on preview imagery
+    only. It does not confirm physical land-cover
+    change.
+    """
+
+    query = request.query.strip()
+
+    if not query:
+        raise HTTPException(
+            status_code=400,
+            detail="Semantic query cannot be empty."
+        )
+
+    if not request.scenes:
+        raise HTTPException(
+            status_code=400,
+            detail="No satellite scenes supplied."
+        )
+
+    try:
+
+        ranked = rank_scenes_semantically(
+            query=query,
+            scenes=request.scenes,
+            top_k=min(
+                request.top_k,
+                12
+            ),
+            max_candidates=24
+        )
+
+        return {
+            "status": "completed",
+            "query": query,
+            "candidate_scene_count":
+                min(
+                    len(request.scenes),
+                    24
+                ),
+            "result_count":
+                len(ranked),
+            "results":
+                ranked,
+            "interpretation":
+                (
+                    "Scenes are ranked using CLIP "
+                    "text-image similarity on preview "
+                    "imagery. Semantic relevance is "
+                    "a retrieval score, not a change "
+                    "confirmation or calibrated "
+                    "probability."
+                )
+        }
+
+    except Exception as error:
+
+        print(
+            "Semantic retrieval error:",
+            error
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail=str(error)
+        )
+
+@app.post("/satellite/sequence")
+def accept_satellite_sequence(
+    request: ArchiveSequenceRequest
+):
+    # -----------------------------------------
+    # VALIDATE T1-T4
+    # -----------------------------------------
+
+    if len(request.scenes) != 4:
+        raise HTTPException(
+            status_code=400,
+            detail="Exactly four scenes are required: T1, T2, T3 and T4."
+        )
+
+
+    expected_labels = [
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+    ]
+
+
+    received_labels = [
+        scene.temporal_label
+        for scene in request.scenes
+    ]
+
+
+    if received_labels != expected_labels:
+
+        raise HTTPException(
+            status_code=400,
+            detail="Scenes must be ordered as T1, T2, T3, T4."
+        )
+
+
+    dates = [
+        scene.date
+        for scene in request.scenes
+    ]
+
+
+    if dates != sorted(dates):
+
+        raise HTTPException(
+            status_code=400,
+            detail="T1–T4 scenes must be chronological."
+        )
+
+
+    # -----------------------------------------
+    # CREATE UNIQUE LIVE ANALYSIS
+    # -----------------------------------------
+
+    analysis_id = str(
+        uuid.uuid4()
+    )
+
+
+    output_dir = (
+        f"results/live_satellite/"
+        f"{analysis_id}"
+    )
+
+
+    try:
+
+        # Convert Pydantic scene objects
+        # into normal dictionaries.
+        scenes = [
+            scene.model_dump()
+            for scene in request.scenes
+        ]
+
+
+        result = run_sentinel_geotrust_pipeline(
+
+            scenes=scenes,
+
+            west=request.west,
+            south=request.south,
+            east=request.east,
+            north=request.north,
+
+            output_dir=output_dir
+        )
+
+
+        return {
+
+            "status":
+                "completed",
+
+            "analysis_id":
+                analysis_id,
+
+            "message":
+                "Live Sentinel-2 spectral analysis completed.",
+
+            "method":
+                result["method"],
+
+            "aoi": {
+                "west":
+                    request.west,
+
+                "south":
+                    request.south,
+
+                "east":
+                    request.east,
+
+                "north":
+                    request.north
+            },
+
+            "scenes": [
+                scene.model_dump()
+                for scene in request.scenes
+            ],
+
+            "results": {
+
+                "raw_change_percent":
+                    result[
+                        "raw_change_percent"
+                    ],
+
+                "refined_change_percent":
+                    result[
+                        "refined_change_percent"
+                    ],
+
+                "candidate_area_ha":
+                    result[
+                        "candidate_area_ha"
+                    ],
+
+                "candidate_regions":
+                    result[
+                        "candidate_regions"
+                    ],
+
+                "removed_small_regions":
+                    result[
+                        "removed_small_regions"
+                    ],
+
+                "refined_mask_url":
+                    (
+                        f"/results/live_satellite/"
+                        f"{analysis_id}/spectral/"
+                        f"persistent_loss_refined.tif"
+                    ),
+                "overlay_url":
+                    (
+                        f"/results/live_satellite/"
+                        f"{analysis_id}/spectral/"
+                        f"T4_persistent_loss_overlay.png"
+                    ),
+                "first_appearance":
+                    result["first_appearance"],
+
+                "persistence_to_t4_percent":
+                    result["persistence_to_t4_percent"],
+
+                "continuous_t2_t4_percent":
+                    result["continuous_t2_t4_percent"],
+
+                "temporal_timeline":
+                    result["temporal_timeline"],
+
+
+                "live_geotrust_score":
+                    result["live_geotrust_score"],
+
+                "live_geotrust_status":
+                    result["live_geotrust_status"],
+
+                "live_score_components":
+                    result["live_score_components"],
+
+                "live_score_weights":
+                    result["live_score_weights"],
+
+                
+            },
+
+            "interpretation":
+                (
+                    "Persistent vegetation-loss candidate "
+                    "screening. Candidate spectral change "
+                    "only; not confirmed land-cover change."
+                )
+        }
+
+
+    except Exception as error:
+
+        print(
+            "Live Sentinel pipeline error:",
+            error
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "Live Sentinel analysis failed: "
+                f"{str(error)}"
+            )
+        )
+
+@app.get("/satellite/scene-assets/{scene_id}")
+def satellite_scene_assets(scene_id: str):
+    try:
+        return get_sentinel2_scene_assets(
+            scene_id
+        )
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Scene asset lookup failed: {str(error)}"
+        )
+
+# =====================================================
+# LIVE SATELLITE SEARCH
+# =====================================================
+
+@app.post("/satellite/search")
+def satellite_search(
+    request: SatelliteSearchRequest
+):
+
+    try:
+
+        result = search_sentinel2(
+            west=request.west,
+            south=request.south,
+            east=request.east,
+            north=request.north,
+            start_date=request.start_date,
+            end_date=request.end_date,
+            max_cloud=request.max_cloud,
+            max_items=request.max_items
+        )
+
+        return result
+
+    except Exception as error:
+
+        raise HTTPException(
+            status_code=500,
+            detail=f"Satellite search failed: {str(error)}"
+        )
 
 # =====================================================
 # RUN ANALYSIS
@@ -724,6 +1197,7 @@ def analyze_images(
             saved_paths["t4"],
             analysis_id=analysis_id
         )
+        result["analysis_id"] = analysis_id
 
     except Exception as error:
 

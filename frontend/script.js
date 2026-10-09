@@ -13,6 +13,10 @@ const API_URL = "http://127.0.0.1:8000";
 let selectedSensorId = null;
 let availableSensors = [];
 let latestAnalysisData = null;
+let latestSatelliteScenes = [];
+let selectedArchiveScenes = [];
+let archiveModifyMode = false;
+let modifyTargetIndex = null;
 
 let temporalData = null;
 let temporalIndex = 0;
@@ -25,7 +29,23 @@ let locationPickerMarker = null;
 // Intelligence/results map
 let analysisMap = null;
 let analysisMarkers = [];
+// Live satellite archive map
+let archiveMap = null;
+let archiveAoiRectangle = null;
+let archiveAoiStart = null;
+let archiveAoiDragging = false;
+// =====================================================
+// 3D GLOBE EXPLORER
+// =====================================================
 
+let geoTrustGlobe = null;
+let globeMarker = null;
+let globeSelectedLocation = null;
+let latestSemanticScenes = [];
+let currentAnalysisId =
+    sessionStorage.getItem(
+        "currentAnalysisId"
+    ) || null;
 
 // =====================================================
 // RELIABLE BASEMAP
@@ -335,6 +355,32 @@ function addGeoTrustBasemap(map) {
     );
 }
 
+function addMapPlaceLabels(map) {
+
+    if (!map || typeof L === "undefined") {
+        return;
+    }
+
+    // Keep labels above satellite imagery
+    if (!map.getPane("placeLabelsPane")) {
+
+        const pane =
+            map.createPane("placeLabelsPane");
+
+        pane.style.zIndex = "260";
+        pane.style.pointerEvents = "none";
+    }
+
+    L.tileLayer(
+        "https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+        {
+            pane: "placeLabelsPane",
+            maxZoom: 18,
+            attribution: "Labels © Esri"
+        }
+    ).addTo(map);
+}
+
 
 // =====================================================
 // MAIN ELEMENTS
@@ -546,7 +592,116 @@ function hasValidCoordinatePair(latitude, longitude) {
     return isValidLatitude(latitude) && isValidLongitude(longitude);
 }
 
+async function submitReview(decision) {
 
+    const note =
+        document.getElementById(
+            "analystNote"
+        ).value;
+
+    if (!currentAnalysisId) {
+
+        document.getElementById(
+            "reviewStatus"
+        ).textContent =
+            "No analysis ID available. Run analysis first.";
+
+        return;
+    }
+
+    try {
+
+        const response = await fetch(
+            `http://127.0.0.1:8000/analysis/${currentAnalysisId}/review`,
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type":
+                        "application/json"
+                },
+
+                body: JSON.stringify({
+                    decision: decision,
+                    note: note
+                })
+            }
+        );
+
+        const data =
+            await response.json();
+            
+        if (!response.ok) {
+
+            throw new Error(
+                data.detail ||
+                "Could not save analyst review."
+            );
+        }
+        currentAnalysisId =
+            data.analysis_id;
+
+        console.log(
+            "LIVE SENTINEL ANALYSIS ID:",
+            currentAnalysisId
+        );
+
+        console.log(
+            "Review saved:",
+            data
+        );
+
+
+        const reviewStatus =
+            document.getElementById(
+                "reviewStatus"
+            );
+
+
+        if (decision === "CONFIRMED") {
+
+            reviewStatus.textContent =
+                "✓ Decision saved: CONFIRMED";
+
+            reviewStatus.className =
+                "analyst-review-status confirmed";
+
+        } else {
+
+            reviewStatus.textContent =
+                "✕ Decision saved: REJECTED";
+
+            reviewStatus.className =
+                "analyst-review-status rejected";
+        }
+
+    } catch (error) {
+
+        console.error(
+            "Review error:",
+            error
+        );
+
+        document.getElementById(
+            "reviewStatus"
+        ).textContent =
+            "Could not save decision.";
+    }
+}
+
+
+
+
+document.getElementById(
+    "confirmChange"
+).onclick = () =>
+    submitReview("CONFIRMED");
+
+
+document.getElementById(
+    "rejectChange"
+).onclick = () =>
+    submitReview("REJECTED");
 // =====================================================
 // SENSOR SUPPORT
 // =====================================================
@@ -841,6 +996,4021 @@ function updateSensorDetails(sensor) {
     }
 }
 
+// =====================================================
+// GEOTRUST 3D GLOBE
+// =====================================================
+
+function initializeGeoTrustGlobe() {
+
+    const globeElement =
+        document.getElementById(
+            "geoTrustGlobe"
+        );
+
+    if (
+        !globeElement ||
+        typeof maplibregl === "undefined"
+    ) {
+        return;
+    }
+
+
+    if (geoTrustGlobe) {
+        return;
+    }
+
+
+    geoTrustGlobe = new maplibregl.Map({
+        container: "geoTrustGlobe",
+
+        style:
+            "https://tiles.openfreemap.org/styles/liberty",
+
+        center: [
+            78.9629,
+            20.5937
+        ],
+
+        zoom: 1.8,
+
+        minZoom: 0,
+
+        maxZoom: 16
+    });
+
+
+    // -----------------------------------------
+    // SWITCH TO 3D GLOBE
+    // -----------------------------------------
+
+    geoTrustGlobe.on(
+        "style.load",
+        () => {
+
+            geoTrustGlobe.setProjection({
+                type: "globe"
+            });
+        }
+    );
+
+
+    // -----------------------------------------
+    // MAP CONTROLS
+    // -----------------------------------------
+
+    geoTrustGlobe.addControl(
+        new maplibregl.NavigationControl(),
+        "top-right"
+    );
+
+
+    // -----------------------------------------
+    // SELECT LOCATION ON GLOBE
+    // -----------------------------------------
+
+    geoTrustGlobe.on(
+        "click",
+        event => {
+
+            const longitude =
+                event.lngLat.lng;
+
+            const latitude =
+                event.lngLat.lat;
+
+
+            globeSelectedLocation = {
+                latitude,
+                longitude
+            };
+
+
+            // Remove previous marker
+            if (globeMarker) {
+
+                globeMarker.remove();
+            }
+
+
+            globeMarker =
+                new maplibregl.Marker({
+                    color: "#43cbea"
+                })
+                .setLngLat([
+                    longitude,
+                    latitude
+                ])
+                .addTo(
+                    geoTrustGlobe
+                );
+
+
+            // ---------------------------------
+            // UPDATE COORDINATE READOUT
+            // ---------------------------------
+
+            const latitudeElement =
+                document.getElementById(
+                    "globeLatitude"
+                );
+
+            const longitudeElement =
+                document.getElementById(
+                    "globeLongitude"
+                );
+
+            const locationElement =
+                document.getElementById(
+                    "globeLocationName"
+                );
+
+
+            if (latitudeElement) {
+
+                latitudeElement.textContent =
+                    latitude.toFixed(6);
+            }
+
+
+            if (longitudeElement) {
+
+                longitudeElement.textContent =
+                    longitude.toFixed(6);
+            }
+
+
+            if (locationElement) {
+
+                locationElement.textContent =
+                    "Selected globe location";
+            }
+
+
+            // ---------------------------------
+            // ENABLE USE LOCATION BUTTON
+            // ---------------------------------
+
+            const useButton =
+                document.getElementById(
+                    "useGlobeLocationButton"
+                );
+
+            if (useButton) {
+
+                useButton.disabled =
+                    false;
+            }
+        }
+    );
+
+    const globeSearchButton =
+    document.getElementById(
+        "globeSearchButton"
+    );
+
+    const globeSearchInput =
+        document.getElementById(
+            "globeSearchInput"
+        );
+
+
+    if (globeSearchButton) {
+
+        globeSearchButton.onclick =
+            searchGlobeLocation;
+    }
+
+
+    if (globeSearchInput) {
+
+        globeSearchInput.addEventListener(
+            "keydown",
+            event => {
+
+                if (event.key === "Enter") {
+
+                    event.preventDefault();
+
+                    searchGlobeLocation();
+                }
+            }
+        );
+    }
+
+
+    // -----------------------------------------
+    // TRANSFER LOCATION TO AOI MAP
+    // -----------------------------------------
+
+    const useButton =
+        document.getElementById(
+            "useGlobeLocationButton"
+        );
+
+
+    if (useButton) {
+
+        useButton.onclick =
+            useSelectedGlobeLocation;
+    }
+
+
+   // -----------------------------------------
+// INITIAL SIZE FIX
+// -----------------------------------------
+
+    setTimeout(
+        () => {
+
+            resizeGeoTrustGlobe();
+
+        },
+        300
+    );
+
+
+    setTimeout(
+        () => {
+
+            resizeGeoTrustGlobe();
+
+        },
+        800
+    );
+}
+
+// =====================================================
+// RESIZE GEOTRUST GLOBE
+// =====================================================
+
+function resizeGeoTrustGlobe() {
+
+    if (!geoTrustGlobe) {
+        return;
+    }
+
+    requestAnimationFrame(
+        () => {
+
+            geoTrustGlobe.resize();
+
+        }
+    );
+}
+
+
+// =====================================================
+// USE GLOBE LOCATION ON PRECISE AOI MAP
+// =====================================================
+
+function useSelectedGlobeLocation() {
+
+    if (
+        !globeSelectedLocation ||
+        !archiveMap
+    ) {
+        return;
+    }
+
+
+    const latitude =
+        globeSelectedLocation.latitude;
+
+    const longitude =
+        globeSelectedLocation.longitude;
+
+
+    // -----------------------------------------
+    // MOVE EXISTING LEAFLET AOI MAP
+    // -----------------------------------------
+
+    archiveMap.setView(
+        [
+            latitude,
+            longitude
+        ],
+        13
+    );
+
+
+    // -----------------------------------------
+    // SCROLL USER TO PRECISE AOI MAP
+    // -----------------------------------------
+
+    const archiveMapElement =
+        document.getElementById(
+            "archiveMap"
+        );
+
+
+    archiveMapElement
+        ?.scrollIntoView({
+            behavior: "smooth",
+            block: "center"
+        });
+
+
+    // -----------------------------------------
+    // UPDATE STATUS
+    // -----------------------------------------
+
+    const status =
+        document.getElementById(
+            "satelliteSearchStatus"
+        );
+
+
+    if (status) {
+
+        status.textContent =
+            "Location transferred from globe. Draw a precise rectangular AOI.";
+    }
+
+
+   setTimeout(
+    () => {
+
+        archiveMap
+            ?.invalidateSize();
+
+        resizeGeoTrustGlobe();
+
+    },
+    400
+);
+}
+
+// =====================================================
+// LIVE SATELLITE ARCHIVE AOI MAP
+// =====================================================
+
+function initializeArchiveMap() {
+
+    const mapElement =
+        document.getElementById("archiveMap");
+
+    if (
+        !mapElement ||
+        typeof L === "undefined"
+    ) {
+        return;
+    }
+
+    if (archiveMap) {
+        return;
+    }
+
+    archiveMap =
+        L.map(
+            "archiveMap",
+            {
+                minZoom: 3,
+                maxZoom: 18,
+                zoomSnap: 1,
+                zoomDelta: 1,
+                wheelPxPerZoomLevel: 110
+            }
+        ).setView(
+            [
+                28.05,
+                77.05
+            ],
+            10
+        );
+
+    addGeoTrustBasemap(
+        archiveMap
+    );
+
+
+    // Disable normal drag while drawing the AOI.
+    archiveMap
+        .getContainer()
+        .style.cursor = "crosshair";
+
+
+    // -----------------------------------------
+    // START DRAWING
+    // -----------------------------------------
+
+    archiveMap.on(
+        "mousedown",
+        event => {
+
+            archiveAoiDragging = true;
+
+            archiveAoiStart =
+                event.latlng;
+
+            archiveMap.dragging.disable();
+
+            if (archiveAoiRectangle) {
+
+                archiveMap.removeLayer(
+                    archiveAoiRectangle
+                );
+
+                archiveAoiRectangle = null;
+            }
+
+            archiveAoiRectangle =
+                L.rectangle(
+                    [
+                        archiveAoiStart,
+                        archiveAoiStart
+                    ],
+                    {
+                        color: "#43cbea",
+                        weight: 2,
+                        fillColor: "#43cbea",
+                        fillOpacity: 0.15
+                    }
+                )
+                .addTo(
+                    archiveMap
+                );
+        }
+    );
+
+
+    // -----------------------------------------
+    // UPDATE RECTANGLE WHILE DRAGGING
+    // -----------------------------------------
+
+    archiveMap.on(
+        "mousemove",
+        event => {
+
+            if (
+                !archiveAoiDragging ||
+                !archiveAoiStart ||
+                !archiveAoiRectangle
+            ) {
+                return;
+            }
+
+            archiveAoiRectangle.setBounds(
+                L.latLngBounds(
+                    archiveAoiStart,
+                    event.latlng
+                )
+            );
+        }
+    );
+
+
+    // -----------------------------------------
+    // FINISH DRAWING
+    // -----------------------------------------
+
+    archiveMap.on(
+        "mouseup",
+        event => {
+
+            if (
+                !archiveAoiDragging ||
+                !archiveAoiStart
+            ) {
+                return;
+            }
+
+            archiveAoiDragging =
+                false;
+
+            archiveMap.dragging.enable();
+
+            const bounds =
+                L.latLngBounds(
+                    archiveAoiStart,
+                    event.latlng
+                );
+
+            archiveAoiRectangle
+                ?.setBounds(
+                    bounds
+                );
+
+            updateArchiveAoiValues(
+                bounds
+            );
+
+            archiveAoiStart =
+                null;
+        }
+    );
+
+
+    // -----------------------------------------
+    // CLEAR AOI BUTTON
+    // -----------------------------------------
+
+    const clearButton =
+        document.getElementById(
+            "clearArchiveAoi"
+        );
+
+    if (clearButton) {
+
+        clearButton.onclick =
+            clearArchiveAoi;
+    }
+
+    const searchButton =
+    document.getElementById(
+        "searchSatelliteButton"
+    );
+
+    if (searchButton) {
+
+    searchButton.onclick =
+        searchSatelliteArchive;
+    }
+    const autoSelectButton =
+    document.getElementById(
+        "autoSelectTimelineButton"
+    );
+
+    if (autoSelectButton) {
+
+    autoSelectButton.onclick =
+        autoSelectArchiveTimeline;
+    }
+
+    const acceptButton =
+    document.getElementById(
+        "acceptAutoSelection"
+    );
+
+    if (acceptButton) {
+
+        acceptButton.onclick =
+            acceptAutoSelectedSequence;
+    }
+
+    const modifyButton =
+    document.getElementById(
+        "modifyAutoSelection"
+    );
+
+    if (modifyButton) {
+    modifyButton.onclick =
+        startModifyAutoSelection;
+    }
+
+
+    setTimeout(
+        () => {
+
+            archiveMap
+                ?.invalidateSize();
+
+        },
+        200
+    );
+}
+
+
+// =====================================================
+// UPDATE AOI COORDINATES
+// =====================================================
+
+function updateArchiveAoiValues(bounds) {
+
+    if (!bounds) {
+        return;
+    }
+
+    const west =
+        bounds.getWest();
+
+    const south =
+        bounds.getSouth();
+
+    const east =
+        bounds.getEast();
+
+    const north =
+        bounds.getNorth();
+
+
+    setText(
+        "archiveWest",
+        west.toFixed(6)
+    );
+
+    setText(
+        "archiveSouth",
+        south.toFixed(6)
+    );
+
+    setText(
+        "archiveEast",
+        east.toFixed(6)
+    );
+
+    setText(
+        "archiveNorth",
+        north.toFixed(6)
+    );
+
+
+    const status =
+        document.getElementById(
+            "satelliteSearchStatus"
+        );
+
+    if (status) {
+
+        status.textContent =
+            "AOI selected. Ready to search Sentinel-2 imagery.";
+    }
+}
+
+
+// =====================================================
+// CLEAR ARCHIVE AOI
+// =====================================================
+
+function clearArchiveAoi() {
+
+    if (
+        archiveMap &&
+        archiveAoiRectangle
+    ) {
+
+        archiveMap.removeLayer(
+            archiveAoiRectangle
+        );
+    }
+
+    archiveAoiRectangle =
+        null;
+
+    archiveAoiStart =
+        null;
+
+    archiveAoiDragging =
+        false;
+
+
+    setText(
+        "archiveWest",
+        "--"
+    );
+
+    setText(
+        "archiveSouth",
+        "--"
+    );
+
+    setText(
+        "archiveEast",
+        "--"
+    );
+
+    setText(
+        "archiveNorth",
+        "--"
+    );
+
+
+    const status =
+        document.getElementById(
+            "satelliteSearchStatus"
+        );
+
+    if (status) {
+
+        status.textContent =
+            "Select an AOI to begin.";
+    }
+}
+
+// =====================================================
+// SEMANTIC RETRIEVAL
+// =====================================================
+
+async function applySemanticRanking(scenes) {
+
+    const queryInput =
+        document.getElementById("semanticQuery");
+
+    const query =
+        queryInput?.value.trim() || "";
+
+
+    // No semantic query = normal archive results
+    if (!query) {
+
+        latestSemanticScenes = [];
+
+        renderSatelliteTimeline(scenes);
+
+        return;
+    }
+
+
+    try {
+
+        console.log(
+            "Running semantic retrieval:",
+            query
+        );
+
+
+        const response = await fetch(
+            `${API_URL}/satellite/semantic-search`,
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+                    query: query,
+                    scenes: scenes,
+                    top_k: 12
+                })
+            }
+        );
+
+
+        const data =
+            await response.json();
+
+
+        if (!response.ok) {
+
+            throw new Error(
+                data.detail ||
+                "Semantic retrieval failed."
+            );
+        }
+
+
+        latestSemanticScenes =
+            data.results || [];
+
+
+        console.log(
+            "Semantic results:",
+            latestSemanticScenes
+        );
+
+
+        // Display ranked scenes
+        renderSatelliteTimeline(
+            latestSemanticScenes
+        );
+
+    }
+    catch (error) {
+
+        console.error(
+            "Semantic retrieval error:",
+            error
+        );
+
+
+        // Important:
+        // archive search still works even if CLIP fails
+        latestSemanticScenes = [];
+
+        renderSatelliteTimeline(
+            scenes
+        );
+
+
+        alert(
+            "Semantic ranking could not be completed. " +
+            "Showing normal satellite results instead."
+        );
+    }
+}
+
+// =====================================================
+// SEARCH LIVE SENTINEL-2 ARCHIVE
+// =====================================================
+
+async function searchSatelliteArchive() {
+
+    const searchButton =
+        document.getElementById(
+            "searchSatelliteButton"
+        );
+
+    const status =
+        document.getElementById(
+            "satelliteSearchStatus"
+        );
+
+    const resultsSection =
+        document.getElementById(
+            "satelliteResults"
+        );
+
+    const resultCount =
+        document.getElementById(
+            "satelliteResultCount"
+        );
+
+    const timeline =
+        document.getElementById(
+            "satelliteTimeline"
+        );
+
+
+    try {
+
+        // -----------------------------------------
+        // VALIDATE AOI
+        // -----------------------------------------
+
+        if (!archiveAoiRectangle) {
+
+            throw new Error(
+                "Please draw an Area of Interest on the map first."
+            );
+        }
+
+        const bounds =
+            archiveAoiRectangle.getBounds();
+
+        const west =
+            bounds.getWest();
+
+        const south =
+            bounds.getSouth();
+
+        const east =
+            bounds.getEast();
+
+        const north =
+            bounds.getNorth();
+
+                // -----------------------------------------
+        // AOI SIZE GUARD
+        // -----------------------------------------
+
+        const southWest =
+            L.latLng(
+                south,
+                west
+            );
+
+        const southEast =
+            L.latLng(
+                south,
+                east
+            );
+
+        const northWest =
+            L.latLng(
+                north,
+                west
+            );
+
+
+        const widthKm =
+            southWest.distanceTo(
+                southEast
+            ) / 1000;
+
+        const heightKm =
+            southWest.distanceTo(
+                northWest
+            ) / 1000;
+
+
+        // Keep prototype AOIs reasonably small.
+        // This avoids very large multi-tile searches.
+        if (
+            widthKm > 30 ||
+            heightKm > 30
+        ) {
+
+            throw new Error(
+                `AOI is too large (${widthKm.toFixed(1)} × ${heightKm.toFixed(1)} km). Please select an area smaller than 30 × 30 km.`
+            );
+        }
+
+        // -----------------------------------------
+        // READ SEARCH PARAMETERS
+        // -----------------------------------------
+
+        const startDate =
+            document.getElementById(
+                "archiveStartDate"
+            )?.value;
+
+        const endDate =
+            document.getElementById(
+                "archiveEndDate"
+            )?.value;
+
+        const maxCloud =
+            Number(
+                document.getElementById(
+                    "archiveCloud"
+                )?.value
+            );
+
+
+        if (
+            !startDate ||
+            !endDate
+        ) {
+
+            throw new Error(
+                "Please select both start and end dates."
+            );
+        }
+
+
+        if (
+            startDate > endDate
+        ) {
+
+            throw new Error(
+                "Start date must be earlier than end date."
+            );
+        }
+
+
+        if (
+            !Number.isFinite(maxCloud) ||
+            maxCloud < 0 ||
+            maxCloud > 100
+        ) {
+
+            throw new Error(
+                "Cloud cover must be between 0 and 100."
+            );
+        }
+
+
+        // -----------------------------------------
+        // SEARCHING STATE
+        // -----------------------------------------
+
+        if (searchButton) {
+
+            searchButton.disabled =
+                true;
+
+            searchButton.textContent =
+                "SEARCHING SATELLITE ARCHIVE...";
+        }
+
+        if (status) {
+
+            status.textContent =
+                "Searching live Sentinel-2 observations...";
+        }
+
+        if (timeline) {
+
+            timeline.innerHTML =
+                "";
+        }
+
+
+        // -----------------------------------------
+        // CALL FASTAPI
+        // -----------------------------------------
+
+        const response =
+            await fetch(
+                `${API_URL}/satellite/search`,
+                {
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type":
+                            "application/json"
+                    },
+
+                    body:
+                        JSON.stringify({
+                            west: west,
+                            south: south,
+                            east: east,
+                            north: north,
+
+                            start_date:
+                                startDate,
+
+                            end_date:
+                                endDate,
+
+                            max_cloud:
+                                maxCloud,
+
+                            max_items:
+                                1000
+                        })
+                }
+            );
+
+
+        let data;
+
+        try {
+
+            data =
+                await response.json();
+
+        }
+        catch {
+
+            throw new Error(
+                `Backend returned HTTP ${response.status}.`
+            );
+        }
+
+
+        if (!response.ok) {
+
+            throw new Error(
+                formatBackendError(
+                    data.detail
+                ) ||
+                "Satellite search failed."
+            );
+        }
+
+
+        // -----------------------------------------
+        // SHOW RESULTS
+        // -----------------------------------------
+
+        const images =
+            Array.isArray(data.images)
+                ? data.images
+                : [];
+        
+        latestSatelliteScenes = images;
+        selectedArchiveScenes = [];
+
+        if (resultCount) {
+
+            resultCount.textContent =
+                `${images.length} scenes`;
+        }
+
+        if (resultsSection) {
+
+            resultsSection.classList.add(
+                "visible"
+            );
+        }
+
+
+        await applySemanticRanking(
+            images
+        );
+
+
+        if (status) {
+
+            if (images.length) {
+
+                status.textContent =
+                    `${images.length} Sentinel-2 observations found.`;
+
+            }
+            else {
+
+                status.textContent =
+                    "No suitable Sentinel-2 observations found for this AOI and date range.";
+            }
+        }
+
+    }
+    catch (error) {
+
+        console.error(
+            "Satellite archive search error:",
+            error
+        );
+
+        if (status) {
+
+            status.textContent =
+                `❌ ${error.message}`;
+        }
+    }
+    finally {
+
+        if (searchButton) {
+
+            searchButton.disabled =
+                false;
+
+            searchButton.textContent =
+                "SEARCH LIVE SATELLITE IMAGERY";
+        }
+    }
+}
+
+
+// =====================================================
+// RENDER LIVE SATELLITE TIMELINE
+// =====================================================
+
+function renderSatelliteTimeline(images) {
+
+    const timeline =
+        document.getElementById(
+            "satelliteTimeline"
+        );
+
+    if (!timeline) {
+        return;
+    }
+
+    timeline.innerHTML =
+        "";
+
+    if (
+        !Array.isArray(images) ||
+        !images.length
+    ) {
+
+        timeline.innerHTML = `
+            <p class="satellite-empty-results">
+                No satellite observations found.
+            </p>
+        `;
+
+        return;
+    }
+
+
+   images.forEach(
+    scene => {
+
+        const card =
+            document.createElement(
+                "div"
+            );
+
+        card.className =
+            "satellite-scene-card";
+
+        card.onclick = () => {
+
+            replaceModifyTargetWithScene(
+                scene
+            );
+        };
+
+
+        const thumbnail =
+            scene.thumbnail
+                ? escapeHtml(
+                    scene.thumbnail
+                )
+                : "";
+
+
+        const semanticScore =
+            Number(scene.semantic_score);
+
+
+        const semanticBadge =
+            Number.isFinite(semanticScore)
+                ? `
+                    <div class="semantic-score-badge">
+                        Semantic Relevance
+                        <strong>
+                            ${semanticScore.toFixed(4)}
+                        </strong>
+                    </div>
+                `
+                : "";
+
+
+        card.innerHTML = `
+
+            <div class="satellite-scene-image">
+
+                ${
+                    thumbnail
+                        ? `
+                            <img
+                                src="${thumbnail}"
+                                alt="Sentinel-2 observation ${escapeHtml(scene.date || "")}"
+                                loading="lazy"
+                            >
+                        `
+                        : `
+                            <div class="satellite-scene-placeholder">
+                                Preview unavailable
+                            </div>
+                        `
+                }
+
+            </div>
+
+
+            <div class="satellite-scene-content">
+
+                <strong>
+                    ${escapeHtml(
+                        scene.date ||
+                        "Unknown date"
+                    )}
+                </strong>
+
+                <span>
+                    Cloud:
+                    ${escapeHtml(
+                        String(
+                            scene.cloud_cover ?? "--"
+                        )
+                    )}%
+                </span>
+
+                ${semanticBadge}
+
+                <span>
+                    Tile:
+                    ${escapeHtml(
+                        scene.tile ||
+                        "--"
+                    )}
+                </span>
+
+                <small>
+                    ${escapeHtml(
+                        scene.id ||
+                        ""
+                    )}
+                </small>
+
+            </div>
+        `;
+
+
+        timeline.appendChild(
+            card
+        );
+    }
+);
+}
+
+// =====================================================
+// SEASONAL COMPARABILITY HELPERS
+// =====================================================
+
+function getDayOfYear(dateValue) {
+
+    const date =
+        new Date(dateValue);
+
+    if (
+        Number.isNaN(
+            date.getTime()
+        )
+    ) {
+        return null;
+    }
+
+
+    const startOfYear =
+        Date.UTC(
+            date.getUTCFullYear(),
+            0,
+            0
+        );
+
+
+    const currentDate =
+        Date.UTC(
+            date.getUTCFullYear(),
+            date.getUTCMonth(),
+            date.getUTCDate()
+        );
+
+
+    const millisecondsPerDay =
+        1000 * 60 * 60 * 24;
+
+
+    return Math.floor(
+        (
+            currentDate -
+            startOfYear
+        )
+        /
+        millisecondsPerDay
+    );
+}
+
+
+// =====================================================
+// SEASONAL SIMILARITY
+//
+// 1.0 = approximately same time of year
+// 0.0 = approximately opposite season
+// =====================================================
+
+function getSeasonSimilarity(
+    referenceDate,
+    candidateDate
+) {
+
+    const referenceDay =
+        getDayOfYear(
+            referenceDate
+        );
+
+    const candidateDay =
+        getDayOfYear(
+            candidateDate
+        );
+
+
+    if (
+        referenceDay === null ||
+        candidateDay === null
+    ) {
+
+        return {
+            score: 0,
+            gapDays: null
+        };
+    }
+
+
+    const directDifference =
+        Math.abs(
+            referenceDay -
+            candidateDay
+        );
+
+
+    // Treat the calendar as circular:
+    // Dec 31 and Jan 1 are seasonally very close.
+    const seasonalGap =
+        Math.min(
+            directDifference,
+            365.25 -
+            directDifference
+        );
+
+
+    const similarity =
+        Math.max(
+            0,
+            Math.min(
+                1,
+                1 -
+                seasonalGap /
+                182.625
+            )
+        );
+
+
+    return {
+
+        score:
+            Number(
+                similarity.toFixed(4)
+            ),
+
+        gapDays:
+            Math.round(
+                seasonalGap
+            )
+    };
+}
+
+// =====================================================
+// AUTOMATIC T1-T4 TEMPORAL + SEMANTIC SELECTION
+// =====================================================
+
+function autoSelectArchiveTimeline() {
+
+    try {
+
+        if (
+            !Array.isArray(latestSatelliteScenes) ||
+            latestSatelliteScenes.length < 4
+        ) {
+
+            throw new Error(
+                "At least 4 satellite observations are required."
+            );
+        }
+
+
+        // -----------------------------------------
+        // CHECK IF SEMANTIC SEARCH IS ACTIVE
+        // -----------------------------------------
+
+        const semanticQuery =
+            document
+                .getElementById(
+                    "semanticQuery"
+                )
+                ?.value
+                .trim() || "";
+
+
+        const semanticEnabled =
+            semanticQuery.length > 0 &&
+            Array.isArray(latestSemanticScenes) &&
+            latestSemanticScenes.length > 0;
+
+
+        // -----------------------------------------
+        // BUILD SEMANTIC SCORE LOOKUP
+        // -----------------------------------------
+
+        const semanticScoreMap =
+            new Map();
+
+
+        if (semanticEnabled) {
+
+            latestSemanticScenes.forEach(
+                scene => {
+
+                    const score =
+                        Number(
+                            scene.semantic_score
+                        );
+
+
+                    if (
+                        scene.id &&
+                        Number.isFinite(score)
+                    ) {
+
+                        semanticScoreMap.set(
+                            scene.id,
+                            score
+                        );
+                    }
+                }
+            );
+        }
+
+
+        // -----------------------------------------
+        // MERGE SEMANTIC SCORES INTO FULL ARCHIVE
+        // -----------------------------------------
+
+        const sortedScenes =
+            [...latestSatelliteScenes]
+
+                .filter(
+                    scene =>
+                        scene.date
+                )
+
+                .map(
+                    scene => {
+
+                        const semanticScore =
+                            semanticScoreMap.get(
+                                scene.id
+                            );
+
+                        return {
+
+                            ...scene,
+
+                            semantic_score:
+                                Number.isFinite(
+                                    semanticScore
+                                )
+                                    ? semanticScore
+                                    : null
+                        };
+                    }
+                )
+
+                .sort(
+                    (a, b) =>
+                        new Date(a.date) -
+                        new Date(b.date)
+                );
+
+
+        // -----------------------------------------
+        // PREFER CLEAR OBSERVATIONS
+        // -----------------------------------------
+
+        let clearScenes =
+            sortedScenes.filter(
+                scene =>
+                    Number(
+                        scene.cloud_cover ?? 100
+                    ) <= 10
+            );
+
+
+        // If too few <=10% cloud scenes exist,
+        // use all scenes already accepted by search.
+        if (
+            clearScenes.length < 4
+        ) {
+
+            clearScenes =
+                sortedScenes;
+        }
+
+
+        if (
+            clearScenes.length < 4
+        ) {
+
+            throw new Error(
+                "Not enough usable observations for T1–T4 selection."
+            );
+        }
+
+
+        // =================================================
+        // NORMAL MODE
+        //
+        // If the user did not enter a semantic query,
+        // preserve the existing temporal selector.
+        // =================================================
+
+        if (!semanticEnabled) {
+
+            const lastIndex =
+                clearScenes.length - 1;
+
+
+            const indexes = [
+
+                0,
+
+                Math.round(
+                    lastIndex / 3
+                ),
+
+                Math.round(
+                    (lastIndex * 2) / 3
+                ),
+
+                lastIndex
+            ];
+
+
+            const reasons = [
+
+                "Earliest clear baseline",
+
+                "Clear observation near first third of timeline",
+
+                "Clear observation near final third of timeline",
+
+                "Latest clear persistence observation"
+            ];
+
+
+            selectedArchiveScenes =
+                indexes.map(
+                    (index, position) => ({
+
+                        ...clearScenes[index],
+
+                        temporal_label:
+                            `T${position + 1}`,
+
+                        selection_reason:
+                            reasons[position]
+                    })
+                );
+        }
+
+
+        // =================================================
+        // SEMANTIC-AWARE MODE
+        // =================================================
+
+        else {
+
+            // -----------------------------------------
+            // NORMALIZE CLIP SCORES
+            //
+            // Raw CLIP cosine similarity is NOT
+            // probability or confidence.
+            // -----------------------------------------
+
+            const availableSemanticScores =
+                [...semanticScoreMap.values()]
+                    .filter(
+                        score =>
+                            Number.isFinite(score)
+                    );
+
+
+            const minSemantic =
+                availableSemanticScores.length
+                    ? Math.min(
+                        ...availableSemanticScores
+                    )
+                    : 0;
+
+
+            const maxSemantic =
+                availableSemanticScores.length
+                    ? Math.max(
+                        ...availableSemanticScores
+                    )
+                    : 0;
+
+
+            function normalizedSemanticScore(
+                scene
+            ) {
+
+                const score =
+                    Number(
+                        scene.semantic_score
+                    );
+
+
+                if (
+                    !Number.isFinite(score)
+                ) {
+                    return 0;
+                }
+
+
+                if (
+                    maxSemantic === minSemantic
+                ) {
+                    return 1;
+                }
+
+
+                return (
+                    score -
+                    minSemantic
+                ) /
+                (
+                    maxSemantic -
+                    minSemantic
+                );
+            }
+
+
+            // -----------------------------------------
+            // DIVIDE TIMELINE INTO FOUR PERIODS
+            //
+            // This guarantees chronological spacing.
+            // -----------------------------------------
+
+            const sceneCount =
+                clearScenes.length;
+
+
+            const selected =
+                [];
+
+            // -----------------------------------------
+            // AVAILABLE YEARS
+            // -----------------------------------------
+
+            const availableYears =
+                [
+                    ...new Set(
+                        clearScenes.map(
+                            scene =>
+                                new Date(
+                                    scene.date
+                                ).getFullYear()
+                        )
+                    )
+                ].sort(
+                    (a, b) =>
+                        a - b
+                );
+
+            // -----------------------------------------
+            // ASSIGN TARGET YEAR TO T1-T4
+            // -----------------------------------------
+
+            let targetYears;
+
+
+            if (availableYears.length >= 4) {
+
+                const lastYearIndex =
+                    availableYears.length - 1;
+
+                targetYears = [
+                    availableYears[0],
+
+                    availableYears[
+                        Math.round(
+                            lastYearIndex / 3
+                        )
+                    ],
+
+                    availableYears[
+                        Math.round(
+                            lastYearIndex * 2 / 3
+                        )
+                    ],
+
+                    availableYears[
+                        lastYearIndex
+                    ]
+                ];
+
+            }
+            else if (availableYears.length === 3) {
+
+                targetYears = [
+                    availableYears[0],
+                    availableYears[1],
+                    availableYears[2],
+                    availableYears[2]
+                ];
+
+            }
+            else if (availableYears.length === 2) {
+
+                targetYears = [
+                    availableYears[0],
+                    availableYears[0],
+                    availableYears[1],
+                    availableYears[1]
+                ];
+
+            }
+            else {
+
+                targetYears = [
+                    availableYears[0],
+                    availableYears[0],
+                    availableYears[0],
+                    availableYears[0]
+                ];
+            }
+
+
+            console.log(
+                "Target T1-T4 years:",
+                targetYears
+            );
+
+
+            console.log(
+                "Available observation years:",
+                availableYears
+            );
+
+            let reservedT4Scene = null;
+
+            for (
+                let position = 0;
+                position < 4;
+                position++
+            ) {
+
+                const startIndex =
+                    Math.floor(
+                        position *
+                        sceneCount /
+                        4
+                    );
+
+
+                let endIndex =
+                    Math.floor(
+                        (position + 1) *
+                        sceneCount /
+                        4
+                    );
+
+
+                if (position === 3) {
+
+                    endIndex =
+                        sceneCount;
+                }
+
+
+                // -----------------------------------------
+                // YEAR-AWARE CANDIDATE POOL
+                // -----------------------------------------
+
+                const targetYear =
+                    targetYears[position];
+
+
+                let segment =
+                    clearScenes.filter(
+                        scene => {
+
+                            const sceneDate =
+                                new Date(
+                                    scene.date
+                                );
+
+                            return (
+                                sceneDate.getFullYear() ===
+                                targetYear
+                            );
+                        }
+                    );
+
+
+                // -----------------------------------------
+                // KEEP CHRONOLOGICAL ORDER
+                // -----------------------------------------
+
+                if (
+                    position > 0 &&
+                    selected.length > 0
+                ) {
+
+                    const previousDate =
+                        new Date(
+                            selected[
+                                selected.length - 1
+                            ].date
+                        );
+
+
+                    segment =
+                        segment.filter(
+                            scene =>
+                                new Date(scene.date) >
+                                previousDate
+                        );
+                }
+
+
+                // -----------------------------------------
+                // T4 MUST BE AFTER T3
+                //
+                // Prefer same target year, but if no later
+                // scene exists, allow any later clear scene.
+                // -----------------------------------------
+
+                if (
+                    position === 3 &&
+                    segment.length === 0 &&
+                    selected.length === 3
+                ) {
+
+                    const t3Date =
+                        new Date(
+                            selected[2].date
+                        );
+
+
+                    segment =
+                        clearScenes.filter(
+                            scene =>
+                                new Date(scene.date) >
+                                t3Date
+                        );
+                }
+
+
+                // -----------------------------------------
+                // SAFE FALLBACK
+                // -----------------------------------------
+
+                if (!segment.length) {
+
+                    const previousDate =
+                        position > 0
+                            ? new Date(
+                                selected[
+                                    selected.length - 1
+                                ].date
+                            )
+                            : null;
+
+
+                    segment =
+                        clearScenes.filter(
+                            scene =>
+                                !previousDate ||
+                                new Date(scene.date) >
+                                previousDate
+                        );
+                }
+
+
+                // For T4, consider every observation after T3.
+                // This gives seasonal similarity more freedom instead
+                // of forcing T4 into only the final quarter.
+                if (
+                    position === 3 &&
+                    selected.length === 3
+                ) {
+
+                    const t3Date =
+                        new Date(
+                            selected[2].date
+                        );
+
+                    const expandedT4Candidates =
+                        clearScenes.filter(
+                            scene => {
+
+                                const sceneDate =
+                                    new Date(
+                                        scene.date
+                                    );
+
+                                // T4 must remain after T3.
+                                return (
+                                    sceneDate >
+                                    t3Date
+                                );
+                            }
+                        );
+
+
+                    if (
+                        expandedT4Candidates.length
+                    ) {
+
+                        segment =
+                            expandedT4Candidates;
+                    }
+                }
+
+
+                if (!segment.length) {
+
+                    throw new Error(
+                        `Unable to build T${position + 1} temporal segment.`
+                    );
+                }
+
+
+                // -------------------------------------
+                // TEMPORAL TARGET
+                //
+                // T1 prefers beginning.
+                // T2/T3 prefer middle of their period.
+                // T4 prefers latest observation.
+                // -------------------------------------
+
+                const targetLocalIndex =
+                    (
+                        segment.length - 1
+                    ) / 2;
+
+                // =================================================
+                // T3 + T4 PERSISTENCE PAIR SELECTION
+                // =================================================
+
+                // If T4 was already reserved while selecting T3,
+                // use it directly.
+                if (
+                    position === 3 &&
+                    reservedT4Scene
+                ) {
+
+                    selected.push(
+                        reservedT4Scene
+                    );
+
+                    continue;
+                }
+
+
+                // When T3 and T4 belong to the same target year,
+                // choose them together instead of independently.
+                if (
+                    position === 2 &&
+                    selected.length === 2 &&
+                    targetYears[2] === targetYears[3]
+                ) {
+
+                    const previousDate =
+                        new Date(
+                            selected[1].date
+                        );
+
+
+                    let pairPool =
+                        sortedScenes.filter(
+                            scene => {
+
+                                const date =
+                                    new Date(
+                                        scene.date
+                                    );
+
+                                return (
+                                    date.getFullYear() ===
+                                        targetYears[2] &&
+                                    date > previousDate
+                                );
+                            }
+                        );
+
+
+                    // -----------------------------------------
+                    // PREFER CLIP-RANKED OBSERVATIONS
+                    // -----------------------------------------
+
+                    if (semanticEnabled) {
+
+                        const semanticPairPool =
+                            pairPool.filter(
+                                scene =>
+                                    semanticScoreMap.has(
+                                        scene.id
+                                    )
+                            );
+
+
+                        // Only restrict to semantic results if
+                        // at least two ranked scenes can form a pair.
+                        if (
+                            semanticPairPool.length >= 2
+                        ) {
+
+                            pairPool =
+                                semanticPairPool;
+                        }
+                    }
+
+
+                    let bestPair =
+                        null;
+
+                    let bestPairScore =
+                        -Infinity;
+
+
+                    // -----------------------------------------
+                    // CLOUD QUALITY HELPER
+                    // -----------------------------------------
+
+                    function getCloudQuality(
+                        scene
+                    ) {
+
+                        const cloud =
+                            Math.max(
+                                0,
+                                Number(
+                                    scene.cloud_cover ??
+                                    100
+                                )
+                            );
+
+
+                        return (
+                            1 -
+                            Math.min(
+                                cloud,
+                                20
+                            ) / 20
+                        );
+                    }
+
+
+                    // -----------------------------------------
+                    // TEST POSSIBLE T3-T4 PAIRS
+                    // -----------------------------------------
+
+                    for (
+                        let i = 0;
+                        i < pairPool.length - 1;
+                        i++
+                    ) {
+
+                        for (
+                            let j = i + 1;
+                            j < pairPool.length;
+                            j++
+                        ) {
+
+                            const t3Candidate =
+                                pairPool[i];
+
+                            const t4Candidate =
+                                pairPool[j];
+
+
+                            const t3Date =
+                                new Date(
+                                    t3Candidate.date
+                                );
+
+                            const t4Date =
+                                new Date(
+                                    t4Candidate.date
+                                );
+
+
+                            const gapDays =
+                                (
+                                    t4Date -
+                                    t3Date
+                                )
+                                /
+                                (
+                                    1000 *
+                                    60 *
+                                    60 *
+                                    24
+                                );
+
+
+                            // ---------------------------------
+                            // REQUIRE MEANINGFUL PERSISTENCE GAP
+                            //
+                            // Avoid observations that are nearly
+                            // identical in time, while also avoiding
+                            // extremely different seasons.
+                            // ---------------------------------
+
+                            if (
+                                gapDays < 21 ||
+                                gapDays > 180
+                            ) {
+                                continue;
+                            }
+
+
+                            // ---------------------------------
+                            // SEMANTIC COMPONENT
+                            // ---------------------------------
+
+                            const semanticAverage =
+                                (
+                                    normalizedSemanticScore(
+                                        t3Candidate
+                                    )
+                                    +
+                                    normalizedSemanticScore(
+                                        t4Candidate
+                                    )
+                                )
+                                / 2;
+
+
+                            // ---------------------------------
+                            // CLOUD COMPONENT
+                            // ---------------------------------
+
+                            const cloudAverage =
+                                (
+                                    getCloudQuality(
+                                        t3Candidate
+                                    )
+                                    +
+                                    getCloudQuality(
+                                        t4Candidate
+                                    )
+                                )
+                                / 2;
+
+
+                            // ---------------------------------
+                            // SEASON COMPONENT
+                            //
+                            // Compare both observations to T1.
+                            // ---------------------------------
+
+                            const t3Season =
+                                getSeasonSimilarity(
+                                    selected[0].date,
+                                    t3Candidate.date
+                                );
+
+
+                            const t4Season =
+                                getSeasonSimilarity(
+                                    selected[0].date,
+                                    t4Candidate.date
+                                );
+                            
+                            // -----------------------------------------
+                            // SEASONAL COMPATIBILITY GUARD
+                            //
+                            // Avoid comparing observations from very
+                            // different parts of the annual vegetation
+                            // cycle when better candidates exist.
+                            // -----------------------------------------
+
+                            if (
+                                t3Season.gapDays > 75 ||
+                                t4Season.gapDays > 75
+                            ) {
+
+                                continue;
+                            }
+
+
+                            const seasonalAverage =
+                                (
+                                    t3Season.score +
+                                    t4Season.score
+                                )
+                                / 2;
+
+
+                            // ---------------------------------
+                            // PERSISTENCE SPACING COMPONENT
+                            //
+                            // ~90 days is preferred.
+                            // ---------------------------------
+
+                            const spacingComponent =
+                                1 -
+                                Math.min(
+                                    Math.abs(
+                                        gapDays -
+                                        90
+                                    )
+                                    /
+                                    90,
+
+                                    1
+                                );
+
+
+                            // ---------------------------------
+                            // PAIR RECOMMENDATION SCORE
+                            //
+                            // Semantic: 40%
+                            // Cloud:    25%
+                            // Season:   20%
+                            // Spacing:  15%
+                            // ---------------------------------
+
+                            const pairScore =
+
+                                semanticAverage *
+                                0.40
+
+                                +
+
+                                cloudAverage *
+                                0.25
+
+                                +
+
+                                seasonalAverage *
+                                0.20
+
+                                +
+
+                                spacingComponent *
+                                0.15;
+
+
+                            if (
+                                pairScore >
+                                bestPairScore
+                            ) {
+
+                                bestPairScore =
+                                    pairScore;
+
+
+                                bestPair = {
+
+                                    t3: {
+
+                                        ...t3Candidate,
+
+                                        recommendation_score:
+                                            Number(
+                                                pairScore
+                                                    .toFixed(4)
+                                            ),
+
+                                        seasonal_similarity:
+                                            t3Season.score,
+
+                                        season_gap_days:
+                                            t3Season.gapDays
+                                    },
+
+
+                                    t4: {
+
+                                        ...t4Candidate,
+
+                                        recommendation_score:
+                                            Number(
+                                                pairScore
+                                                    .toFixed(4)
+                                            ),
+
+                                        seasonal_similarity:
+                                            t4Season.score,
+
+                                        season_gap_days:
+                                            t4Season.gapDays
+                                    },
+
+
+                                    persistence_gap_days:
+                                        Math.round(
+                                            gapDays
+                                        )
+                                };
+                            }
+                        }
+                    }
+
+
+                    // -----------------------------------------
+                    // USE BEST PAIR
+                    // -----------------------------------------
+
+                    if (bestPair) {
+
+                        selected.push(
+                            bestPair.t3
+                        );
+
+
+                        reservedT4Scene =
+                            bestPair.t4;
+
+
+                        console.log(
+                            "Reserved T3-T4 persistence pair:",
+                            bestPair.t3.date,
+                            "→",
+                            bestPair.t4.date,
+                            `(${bestPair.persistence_gap_days} days)`
+                        );
+
+
+                        continue;
+                    }
+                }
+
+                let bestScene =
+                    null;
+
+                let bestCombinedScore =
+                    -Infinity;
+
+
+                segment.forEach(
+    (scene, localIndex) => {
+
+        // -----------------------------
+        // SEMANTIC RELEVANCE
+        // -----------------------------
+
+        const semanticComponent =
+            normalizedSemanticScore(
+                scene
+            );
+
+
+        // -----------------------------
+        // CLOUD QUALITY
+        //
+        // 0% cloud  -> 1.0
+        // 10% cloud -> 0.5
+        // >=20%     -> 0.0
+        // -----------------------------
+
+        const cloud =
+            Math.max(
+                0,
+                Number(
+                    scene.cloud_cover ??
+                    100
+                )
+            );
+
+
+        const cloudComponent =
+            1 -
+            Math.min(
+                cloud,
+                20
+            ) / 20;
+
+
+        // -----------------------------
+        // TEMPORAL POSITION
+        // -----------------------------
+
+        const maxDistance =
+            Math.max(
+                1,
+                segment.length - 1
+            );
+
+
+        const temporalComponent =
+            1 -
+            (
+                Math.abs(
+                    localIndex -
+                    targetLocalIndex
+                )
+                /
+                maxDistance
+            );
+
+
+        // -----------------------------
+        // SEASONAL COMPARABILITY
+        //
+        // T1 becomes the seasonal reference.
+        // T2-T4 prefer observations from a
+        // similar time of year.
+        // -----------------------------
+
+        let seasonInfo = {
+            score: 1,
+            gapDays: 0
+        };
+
+
+        if (
+            position > 0 &&
+            selected.length > 0
+        ) {
+
+            seasonInfo =
+                getSeasonSimilarity(
+                    selected[0].date,
+                    scene.date
+                );
+        }
+
+
+        const seasonalComponent =
+            seasonInfo.score;
+
+
+        // -----------------------------
+        // COMBINED RECOMMENDATION SCORE
+        //
+        // Semantic relevance: 40%
+        // Cloud quality:      25%
+        // Seasonal match:     20%
+        // Temporal placement: 15%
+        //
+        // Prototype ranking heuristic.
+        // -----------------------------
+
+        const combinedScore =
+
+            (
+                semanticComponent *
+                0.40
+            )
+
+            +
+
+            (
+                cloudComponent *
+                0.25
+            )
+
+            +
+
+            (
+                seasonalComponent *
+                0.20
+            )
+
+            +
+
+            (
+                temporalComponent *
+                0.15
+            );
+
+
+        if (
+            combinedScore >
+            bestCombinedScore
+        ) {
+
+            bestCombinedScore =
+                combinedScore;
+
+
+            bestScene =
+                {
+
+                    ...scene,
+
+                    recommendation_score:
+                        Number(
+                            combinedScore
+                                .toFixed(4)
+                        ),
+
+                    seasonal_similarity:
+                        seasonalComponent,
+
+                    season_gap_days:
+                        seasonInfo.gapDays
+                };
+        }
+    }
+);
+
+
+                if (!bestScene) {
+
+                    throw new Error(
+                        `No usable observation found for T${position + 1}.`
+                    );
+                }
+
+
+                selected.push(
+                    bestScene
+                );
+            }
+
+
+            // -----------------------------------------
+            // LABEL T1-T4
+            // -----------------------------------------
+
+            selectedArchiveScenes =
+                selected.map(
+                    (scene, position) => {
+
+                        const scoreText =
+                            Number.isFinite(
+                                Number(
+                                    scene.semantic_score
+                                )
+                            )
+                                ? Number(
+                                    scene.semantic_score
+                                ).toFixed(4)
+                                : "not ranked";
+
+
+                        const reasons = [
+
+                            `Early-period baseline • semantic relevance ${scoreText} • low-cloud preference`,
+
+                            `First-middle observation • semantic relevance ${scoreText} • temporal spacing considered`,
+
+                            `Second-middle observation • semantic relevance ${scoreText} • temporal spacing considered`,
+
+                            `Late-period persistence observation • semantic relevance ${scoreText} • low-cloud preference`
+                        ];
+
+
+                        return {
+
+                            ...scene,
+
+                            temporal_label:
+                                `T${position + 1}`,
+
+                            selection_reason:
+                                reasons[position]
+                        };
+                    }
+                );
+        }
+
+
+        // -----------------------------------------
+        // DISPLAY T1-T4
+        // -----------------------------------------
+
+        renderAutoSelectedScenes(
+            selectedArchiveScenes
+        );
+
+
+        // -----------------------------------------
+        // ENABLE HUMAN REVIEW
+        // -----------------------------------------
+
+        const acceptButton =
+            document.getElementById(
+                "acceptAutoSelection"
+            );
+
+
+        const modifyButton =
+            document.getElementById(
+                "modifyAutoSelection"
+            );
+
+
+        if (acceptButton) {
+
+            acceptButton.disabled =
+                false;
+        }
+
+
+        if (modifyButton) {
+
+            modifyButton.disabled =
+                false;
+        }
+
+
+        const status =
+            document.getElementById(
+                "satelliteSearchStatus"
+            );
+
+
+        if (status) {
+
+            if (semanticEnabled) {
+
+                status.textContent =
+                    `GeoTrust recommended T1–T4 using semantic relevance, cloud quality and temporal spacing for "${semanticQuery}". Review before accepting.`;
+
+            }
+            else {
+
+                status.textContent =
+                    "GeoTrust recommended a quality-aware T1–T4 temporal sequence. Review before accepting.";
+            }
+        }
+
+    }
+    catch (error) {
+
+        console.error(
+            "Automatic timeline selection error:",
+            error
+        );
+
+
+        const status =
+            document.getElementById(
+                "satelliteSearchStatus"
+            );
+
+
+        if (status) {
+
+            status.textContent =
+                `❌ ${error.message}`;
+        }
+    }
+}
+
+
+// =====================================================
+// RENDER AUTO-SELECTED T1-T4 CARDS
+// =====================================================
+
+function renderAutoSelectedScenes(
+    scenes
+    ) 
+    {
+
+    const container =
+        document.getElementById(
+            "autoSelectedScenes"
+        );
+
+    if (!container) {
+        return;
+    }
+
+
+    container.innerHTML =
+        "";
+
+
+    scenes.forEach(
+        (scene,index) => {
+
+            const card =
+                document.createElement(
+                    "div"
+                );
+
+            card.className =
+                "auto-selected-card";
+            
+            if (archiveModifyMode) {
+
+                card.classList.add(
+                    "modify-ready"
+                );
+            }
+
+
+            card.onclick = () => {
+
+                selectModifyTarget(
+                    index
+                );
+            };
+
+            const thumbnail =
+                scene.thumbnail
+                    ? escapeHtml(
+                        scene.thumbnail
+                    )
+                    : "";
+
+
+            card.innerHTML = `
+
+                <div class="auto-selected-image">
+
+                    ${
+                        thumbnail
+                            ? `
+                                <img
+                                    src="${thumbnail}"
+                                    alt="${escapeHtml(scene.temporal_label)} Sentinel-2 observation"
+                                    loading="lazy"
+                                >
+                            `
+                            : `
+                                <div class="satellite-scene-placeholder">
+                                    Preview unavailable
+                                </div>
+                            `
+                    }
+
+                    <span class="auto-selected-label">
+                        ${escapeHtml(scene.temporal_label)}
+                    </span>
+
+                </div>
+
+
+                <div class="auto-selected-info">
+
+                    <strong>
+                        ${escapeHtml(scene.date || "--")}
+                    </strong>
+
+                    <span>
+                        Cloud:
+                        ${escapeHtml(
+                            String(
+                                scene.cloud_cover ?? "--"
+                            )
+                        )}%
+                    </span>
+
+
+                    ${
+                        Number.isFinite(
+                            Number(scene.semantic_score)
+                        )
+                            ? `
+                                <span>
+                                    Semantic relevance:
+                                    ${Number(
+                                        scene.semantic_score
+                                    ).toFixed(4)}
+                                </span>
+                            `
+                            : ""
+                    }
+
+
+                    ${
+                        scene.temporal_label === "T1"
+                            ? `
+                                <span>
+                                    Season:
+                                    Reference observation
+                                </span>
+                            `
+                            : Number.isFinite(
+                                Number(scene.season_gap_days)
+                            )
+                                ? `
+                                    <span>
+                                        Season gap:
+                                        ${Math.round(
+                                            Number(
+                                                scene.season_gap_days
+                                            )
+                                        )} days
+                                    </span>
+                                `
+                                : ""
+                    }
+
+
+                    <span>
+                        Tile:
+                        ${escapeHtml(
+                            scene.tile || "--"
+                        )}
+                    </span>
+
+                    <span class="auto-selection-reason">
+                        ${escapeHtml(
+                            scene.selection_reason
+                        )}
+                    </span>
+
+                </div>
+            `;
+
+
+            container.appendChild(
+                card
+            );
+        }
+    );
+}
+
+// =====================================================
+// ACCEPT AUTO-SELECTED T1-T4 SEQUENCE
+// =====================================================
+
+async function acceptAutoSelectedSequence() {
+
+    const status =
+        document.getElementById(
+            "satelliteSearchStatus"
+        );
+
+    const acceptButton =
+        document.getElementById(
+            "acceptAutoSelection"
+        );
+
+
+    if (
+        !Array.isArray(selectedArchiveScenes) ||
+        selectedArchiveScenes.length !== 4
+    ) {
+
+        if (status) {
+            status.textContent =
+                "❌ Please select exactly T1, T2, T3 and T4 first.";
+        }
+
+        return;
+    }
+
+
+    if (!archiveAoiRectangle) {
+
+        if (status) {
+            status.textContent =
+                "❌ AOI information is missing.";
+        }
+
+        return;
+    }
+
+
+    try {
+
+        const bounds =
+            archiveAoiRectangle.getBounds();
+
+
+        if (acceptButton) {
+
+            acceptButton.disabled =
+                true;
+
+            acceptButton.textContent =
+                "ACCEPTING...";
+        }
+
+
+        if (status) {
+
+            status.textContent =
+                "Sending accepted T1–T4 sequence to GeoTrust...";
+        }
+
+
+        const payload = {
+
+            west:
+                bounds.getWest(),
+
+            south:
+                bounds.getSouth(),
+
+            east:
+                bounds.getEast(),
+
+            north:
+                bounds.getNorth(),
+
+            scenes:
+                selectedArchiveScenes.map(
+                    (scene, index) => ({
+                        id:
+                            scene.id,
+
+                        date:
+                            scene.date,
+
+                        tile:
+                            scene.tile ?? null,
+
+                        cloud_cover:
+                            scene.cloud_cover ?? null,
+
+                        thumbnail:
+                            scene.thumbnail ?? null,
+
+                        temporal_label:
+                            `T${index + 1}`
+                    })
+                )
+        };
+
+
+        const response =
+            await fetch(
+                `${API_URL}/satellite/sequence`,
+                {
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type":
+                            "application/json"
+                    },
+
+                    body:
+                        JSON.stringify(payload)
+                }
+            );
+
+
+        const data =
+            await response.json();
+
+
+        if (!response.ok) {
+
+            throw new Error(
+                formatBackendError(
+                    data.detail
+                ) ||
+                "Sequence acceptance failed."
+            );
+        }
+
+        currentAnalysisId = data.analysis_id;
+
+        console.log(
+            "LIVE SENTINEL ANALYSIS ID:",
+            currentAnalysisId
+        );
+
+        // -----------------------------------------
+    // SHOW LIVE SENTINEL ANALYSIS RESULTS
+    // -----------------------------------------
+
+    const liveResultPanel =
+        document.getElementById(
+            "liveSentinelResult"
+        );
+
+    const liveRefinedChange =
+        document.getElementById(
+            "liveRefinedChange"
+        );
+
+    const liveCandidateArea =
+        document.getElementById(
+            "liveCandidateArea"
+        );
+
+    const liveCandidateRegions =
+        document.getElementById(
+            "liveCandidateRegions"
+        );
+
+    const liveRawChange =
+        document.getElementById(
+            "liveRawChange"
+        );
+    const liveOverlay =
+        document.getElementById(
+            "liveSentinelOverlay"
+        );
+
+
+    let liveEmptyOverlayMessage =
+        document.getElementById(
+            "liveEmptyOverlayMessage"
+        );
+
+
+    if (
+        !liveEmptyOverlayMessage &&
+        liveOverlay?.parentElement
+    ) {
+
+        liveEmptyOverlayMessage =
+            document.createElement(
+                "div"
+            );
+
+        liveEmptyOverlayMessage.id =
+            "liveEmptyOverlayMessage";
+
+        liveEmptyOverlayMessage.className =
+            "live-empty-overlay-message";
+
+        liveOverlay.parentElement.appendChild(
+            liveEmptyOverlayMessage
+        );
+    }
+
+
+    const refinedChange =
+        Number(
+            data.results.refined_change_percent
+        );
+
+
+    const candidateRegions =
+        Number(
+            data.results.candidate_regions
+        );
+
+
+    const hasPersistentCandidates =
+        Number.isFinite(refinedChange) &&
+        Number.isFinite(candidateRegions) &&
+        refinedChange > 0 &&
+        candidateRegions > 0;
+
+
+    if (
+        liveOverlay &&
+        hasPersistentCandidates &&
+        data.results.overlay_url
+    ) {
+
+        liveOverlay.style.display =
+            "block";
+
+        liveOverlay.src =
+            `${API_URL}${data.results.overlay_url}`;
+
+
+        if (liveEmptyOverlayMessage) {
+
+            liveEmptyOverlayMessage.style.display =
+                "none";
+
+            liveEmptyOverlayMessage.textContent =
+                "";
+        }
+
+    }
+    else {
+
+        if (liveOverlay) {
+
+            liveOverlay.style.display =
+                "none";
+        }
+
+
+        if (liveEmptyOverlayMessage) {
+
+            liveEmptyOverlayMessage.style.display =
+                "flex";
+
+            liveEmptyOverlayMessage.textContent =
+                "No spatially coherent persistent candidate regions survived refinement.";
+        }
+    }
+
+
+    if (data.results) {
+
+    if (liveRefinedChange) {
+        liveRefinedChange.textContent =
+            `${data.results.refined_change_percent}%`;
+    }
+
+    if (liveCandidateArea) {
+        liveCandidateArea.textContent =
+            `${data.results.candidate_area_ha} ha`;
+    }
+
+    if (liveCandidateRegions) {
+        liveCandidateRegions.textContent =
+            data.results.candidate_regions;
+    }
+
+    if (liveRawChange) {
+        liveRawChange.textContent =
+            `${data.results.raw_change_percent}%`;
+    }
+
+    if (liveResultPanel) {
+        liveResultPanel.style.display =
+            "block";
+    }
+
+    const liveFirstAppearance =
+    document.getElementById(
+        "liveFirstAppearance"
+    );
+
+    const livePersistence =
+        document.getElementById(
+            "livePersistence"
+        );
+
+    const liveContinuousPersistence =
+        document.getElementById(
+            "liveContinuousPersistence"
+        );
+
+
+    if (liveFirstAppearance) {
+        liveFirstAppearance.textContent =
+            data.results.first_appearance ?? "--";
+    }
+
+    if (livePersistence) {
+        livePersistence.textContent =
+            `${data.results.persistence_to_t4_percent ?? "--"}%`;
+    }
+
+    if (liveContinuousPersistence) {
+        liveContinuousPersistence.textContent =
+            `${data.results.continuous_t2_t4_percent ?? "--"}%`;
+    }
+
+    // -----------------------------------------
+    // LIVE GEOTRUST EVIDENCE SCORE
+    // -----------------------------------------
+
+    const liveGeoTrustScore =
+        document.getElementById(
+            "liveGeoTrustScore"
+        );
+
+    const liveGeoTrustStatus =
+        document.getElementById(
+            "liveGeoTrustStatus"
+        );
+
+    const liveScorePersistence =
+        document.getElementById(
+            "liveScorePersistence"
+        );
+
+    const liveScoreContinuity =
+        document.getElementById(
+            "liveScoreContinuity"
+        );
+
+    const liveScoreQuality =
+        document.getElementById(
+            "liveScoreQuality"
+        );
+
+    const liveScoreSpatial =
+        document.getElementById(
+            "liveScoreSpatial"
+        );
+    
+    const temporalGuard =
+        data.results.live_temporal_guard;
+
+    const spatialGuard =
+        data.results.live_spatial_guard;
+
+
+    let liveTemporalGuardMessage =
+        document.getElementById(
+            "liveTemporalGuardMessage"
+        );
+
+
+    if (
+        !liveTemporalGuardMessage &&
+        liveGeoTrustStatus
+    ) {
+
+        liveTemporalGuardMessage =
+            document.createElement(
+                "div"
+            );
+
+        liveTemporalGuardMessage.id =
+            "liveTemporalGuardMessage";
+
+        liveTemporalGuardMessage.className =
+            "live-temporal-guard";
+
+        liveGeoTrustStatus
+            .parentElement
+            ?.appendChild(
+                liveTemporalGuardMessage
+            );
+    }
+
+    // -----------------------------------------
+    // TEMPORAL CONSISTENCY EXPLANATION
+    // -----------------------------------------
+
+    // =====================================================
+    // EVIDENCE GUARD EXPLANATION
+    // =====================================================
+
+    if (liveTemporalGuardMessage) {
+
+        const guardMessages = [];
+
+
+        if (
+            temporalGuard?.applied &&
+            temporalGuard?.reason
+        ) {
+
+            guardMessages.push({
+                title:
+                    "Temporal consistency warning",
+
+                message:
+                    temporalGuard.reason
+            });
+        }
+
+
+        if (
+            spatialGuard?.applied &&
+            spatialGuard?.reason
+        ) {
+
+            guardMessages.push({
+                title:
+                    "Spatial evidence warning",
+
+                message:
+                    spatialGuard.reason
+            });
+        }
+
+
+        if (guardMessages.length) {
+
+            liveTemporalGuardMessage.innerHTML =
+                guardMessages
+                    .map(
+                        guard => `
+                            <div class="evidence-guard-item">
+
+                                <strong>
+                                    ${escapeHtml(
+                                        guard.title
+                                    )}
+                                </strong>
+
+                                <span>
+                                    ${escapeHtml(
+                                        guard.message
+                                    )}
+                                </span>
+
+                            </div>
+                        `
+                    )
+                    .join("");
+
+
+            liveTemporalGuardMessage.classList.add(
+                "visible"
+            );
+
+        }
+        else {
+
+            liveTemporalGuardMessage.innerHTML =
+                "";
+
+            liveTemporalGuardMessage.classList.remove(
+                "visible"
+            );
+        }
+    }
+
+
+    if (liveGeoTrustScore) {
+
+        liveGeoTrustScore.textContent =
+            data.results.live_geotrust_score
+            ?? "--";
+    }
+
+
+    if (liveGeoTrustStatus) {
+
+        const status =
+            data.results.live_geotrust_status
+            ?? "WAITING";
+
+        liveGeoTrustStatus.textContent =
+            status;
+
+
+        // Remove old status styles
+        liveGeoTrustStatus.classList.remove(
+            "score-low",
+            "score-review",
+            "score-high",
+            "score-verified"
+        );
+
+
+    // Add correct status style
+    if (status === "LOW EVIDENCE") {
+
+        liveGeoTrustStatus.classList.add(
+            "score-low"
+        );
+
+    }
+    else if (status === "REVIEW") {
+
+        liveGeoTrustStatus.classList.add(
+            "score-review"
+        );
+
+    }
+    else if (status === "HIGH EVIDENCE") {
+
+        liveGeoTrustStatus.classList.add(
+            "score-high"
+        );
+
+    }
+    else if (status === "VERIFIED EVIDENCE") {
+
+        liveGeoTrustStatus.classList.add(
+            "score-verified"
+        );
+    }
+}
+
+
+const components =
+    data.results.live_score_components;
+
+
+if (components) {
+
+    if (liveScorePersistence) {
+
+        liveScorePersistence.textContent =
+            `${components.persistence}%`;
+    }
+
+
+    if (liveScoreContinuity) {
+
+        liveScoreContinuity.textContent =
+            `${components.temporal_continuity}%`;
+    }
+
+
+    if (liveScoreQuality) {
+
+        liveScoreQuality.textContent =
+            `${components.image_quality}%`;
+    }
+
+
+    if (liveScoreSpatial) {
+
+        liveScoreSpatial.textContent =
+            `${components.spatial_coherence}%`;
+    }
+}
+    
+    // -----------------------------------------
+// LIVE T1-T4 TEMPORAL TIMELINE
+// -----------------------------------------
+
+const timelineData =
+    data.results.temporal_timeline;
+
+const timelineNodes =
+    document.querySelectorAll(
+        "#liveTemporalTimeline .live-temporal-node"
+    );
+
+
+if (
+    timelineData &&
+    timelineNodes.length === 4
+) {
+
+    ["T1", "T2", "T3", "T4"]
+        .forEach(
+            (label, index) => {
+
+                const evidence =
+                    timelineData[label];
+
+                const node =
+                    timelineNodes[index];
+
+                if (
+                    !evidence ||
+                    !node
+                ) {
+                    return;
+                }
+
+
+                const statusElement =
+                    node.querySelector(
+                        "span"
+                    );
+
+
+                if (statusElement) {
+
+                    if (label === "T1") {
+
+                        statusElement.textContent =
+                            "Baseline";
+
+                    }
+                    else {
+
+                        statusElement.textContent =
+                            `${evidence.status} • ${evidence.loss_percent}%`;
+                    }
+                }
+
+
+                // Visual state
+                node.classList.remove(
+                    "has-evidence",
+                    "baseline"
+                );
+
+
+                if (label === "T1") {
+
+                    node.classList.add(
+                        "baseline"
+                    );
+
+                }
+                else if (
+                    evidence.status ===
+                    "LOSS EVIDENCE"
+                ) {
+
+                    node.classList.add(
+                        "has-evidence"
+                    );
+                }
+            }
+        );
+}
+}
+
+
+        selectedArchiveScenes =
+            selectedArchiveScenes.map(
+                scene => ({
+                    ...scene,
+                    accepted: true
+                })
+            );
+
+
+        document
+            .querySelectorAll(
+                ".auto-selected-card"
+            )
+            .forEach(
+                card => {
+
+                    card.classList.add(
+                        "accepted"
+                    );
+                }
+            );
+
+
+        if (acceptButton) {
+
+            acceptButton.textContent =
+                "SEQUENCE ACCEPTED";
+
+            acceptButton.disabled =
+                true;
+        }
+
+
+        if (status) {
+
+            status.textContent =
+                "Live Sentinel-2 analysis completed successfully.";
+        }
+
+
+        console.log(
+            "Accepted archive sequence:",
+            data
+        );
+
+        }
+        catch (error) {
+
+        console.error(
+            "Sequence acceptance error:",
+            error
+        );
+
+
+        if (status) {
+
+            status.textContent =
+                `❌ ${error.message}`;
+        }
+
+
+        if (acceptButton) {
+
+            acceptButton.disabled =
+                false;
+
+            acceptButton.textContent =
+                "ACCEPT SEQUENCE";
+        }
+    }
+}
+
+// =====================================================
+// MODIFY AUTO-SELECTED T1-T4 SEQUENCE
+// =====================================================
+
+function startModifyAutoSelection() {
+
+    console.log(
+    "MODIFY MODE STARTED",
+    selectedArchiveScenes
+    );
+
+    const status =
+        document.getElementById(
+            "satelliteSearchStatus"
+        );
+
+    if (
+        !Array.isArray(selectedArchiveScenes) ||
+        selectedArchiveScenes.length !== 4
+    ) {
+
+        if (status) {
+            status.textContent =
+                "❌ Auto-select T1–T4 before modifying the sequence.";
+        }
+
+        return;
+    }
+
+    archiveModifyMode = true;
+    modifyTargetIndex = null;
+
+
+    const cards =
+        document.querySelectorAll(
+            ".auto-selected-card"
+        );
+
+    cards.forEach(
+        card => {
+
+            card.classList.remove(
+                "accepted"
+            );
+
+            card.classList.add(
+                "modify-ready"
+            );
+        }
+    );
+
+
+    const acceptButton =
+        document.getElementById(
+            "acceptAutoSelection"
+        );
+
+    if (acceptButton) {
+
+        acceptButton.disabled =
+            true;
+
+        acceptButton.textContent =
+            "ACCEPT SEQUENCE";
+    }
+
+
+    if (status) {
+
+        status.textContent =
+            "Modify mode active — select T1, T2, T3 or T4 to replace.";
+    }
+}
+
+// =====================================================
+// CHOOSE WHICH T-SCENE TO REPLACE
+// =====================================================
+
+
+
+
+// =====================================================
+// REPLACE T-SCENE WITH LIVE OBSERVATION
+// =====================================================
+
+function replaceModifyTargetWithScene(scene) {
+
+    console.log(
+    "LIVE SCENE CLICKED FOR REPLACEMENT:",
+    {
+        archiveModifyMode,
+        modifyTargetIndex,
+        scene
+    }
+ );
+
+    if (
+        !archiveModifyMode ||
+        modifyTargetIndex === null
+    ) {
+        return;
+    }
+
+
+    const targetIndex =
+        modifyTargetIndex;
+
+
+    // Prevent duplicate scene selection
+    const alreadyUsed =
+        selectedArchiveScenes.some(
+            (selectedScene, index) =>
+                index !== targetIndex &&
+                selectedScene.id === scene.id
+        );
+
+    if (alreadyUsed) {
+
+        const status =
+            document.getElementById(
+                "satelliteSearchStatus"
+            );
+
+        if (status) {
+
+            status.textContent =
+                "❌ That observation is already being used in the T1–T4 sequence.";
+        }
+
+        return;
+    }
+
+
+    // Keep T1 → T4 chronological
+    const newDate =
+        new Date(scene.date);
+
+
+    if (targetIndex > 0) {
+
+        const previousDate =
+            new Date(
+                selectedArchiveScenes[
+                    targetIndex - 1
+                ].date
+            );
+
+        if (newDate <= previousDate) {
+
+            document.getElementById(
+                "satelliteSearchStatus"
+            ).textContent =
+                `❌ T${targetIndex + 1} must occur after T${targetIndex}.`;
+
+            return;
+        }
+    }
+
+
+    if (
+        targetIndex <
+        selectedArchiveScenes.length - 1
+    ) {
+
+        const nextDate =
+            new Date(
+                selectedArchiveScenes[
+                    targetIndex + 1
+                ].date
+            );
+
+        if (newDate >= nextDate) {
+
+            document.getElementById(
+                "satelliteSearchStatus"
+            ).textContent =
+                `❌ T${targetIndex + 1} must occur before T${targetIndex + 2}.`;
+
+            return;
+        }
+    }
+
+
+    const oldScene =
+        selectedArchiveScenes[
+            targetIndex
+        ];
+
+
+    selectedArchiveScenes[
+        targetIndex
+    ] = {
+
+        ...scene,
+
+        temporal_label:
+            oldScene.temporal_label,
+
+        selection_reason:
+            "Analyst-selected observation"
+    };
+
+
+    archiveModifyMode =
+        false;
+
+    modifyTargetIndex =
+        null;
+
+
+    renderAutoSelectedScenes(
+        selectedArchiveScenes
+    );
+
+
+    const acceptButton =
+        document.getElementById(
+            "acceptAutoSelection"
+        );
+
+    if (acceptButton) {
+
+        acceptButton.disabled =
+            false;
+
+        acceptButton.textContent =
+            "ACCEPT SEQUENCE";
+    }
+
+
+    const status =
+        document.getElementById(
+            "satelliteSearchStatus"
+        );
+
+    if (status) {
+
+        status.textContent =
+            `${oldScene.temporal_label} replaced with ${scene.date}. Review the sequence and accept when ready.`;
+    }
+}
+
+// =====================================================
+// CHOOSE WHICH T-SCENE TO REPLACE
+// =====================================================
+
+function selectModifyTarget(index) {
+
+    console.log(
+    "MODIFY TARGET SELECTED:",
+    index,
+    selectedArchiveScenes[index]
+    );
+
+    if (!archiveModifyMode) {
+        return;
+    }
+
+    modifyTargetIndex = index;
+
+    const cards =
+        document.querySelectorAll(
+            ".auto-selected-card"
+        );
+
+    cards.forEach(
+        (card, cardIndex) => {
+
+            card.classList.toggle(
+                "modify-target",
+                cardIndex === index
+            );
+        }
+    );
+
+
+    const status =
+        document.getElementById(
+            "satelliteSearchStatus"
+        );
+
+    if (status) {
+
+        status.textContent =
+            `T${index + 1} selected — now click a live observation above to replace it.`;
+    }
+}
+
+
+// =====================================================
+// REPLACE T-SCENE WITH LIVE OBSERVATION
+// =====================================================
+
+function replaceModifyTargetWithScene(scene) {
+
+    if (
+        !archiveModifyMode ||
+        modifyTargetIndex === null
+    ) {
+        return;
+    }
+
+
+    const targetIndex =
+        modifyTargetIndex;
+
+
+    // Prevent duplicate scene selection
+    const alreadyUsed =
+        selectedArchiveScenes.some(
+            (selectedScene, index) =>
+                index !== targetIndex &&
+                selectedScene.id === scene.id
+        );
+
+    if (alreadyUsed) {
+
+        const status =
+            document.getElementById(
+                "satelliteSearchStatus"
+            );
+
+        if (status) {
+
+            status.textContent =
+                "❌ That observation is already being used in the T1–T4 sequence.";
+        }
+
+        return;
+    }
+
+
+    // Keep T1 → T4 chronological
+    const newDate =
+        new Date(scene.date);
+
+
+    if (targetIndex > 0) {
+
+        const previousDate =
+            new Date(
+                selectedArchiveScenes[
+                    targetIndex - 1
+                ].date
+            );
+
+        if (newDate <= previousDate) {
+
+            document.getElementById(
+                "satelliteSearchStatus"
+            ).textContent =
+                `❌ T${targetIndex + 1} must occur after T${targetIndex}.`;
+
+            return;
+        }
+    }
+
+
+    if (
+        targetIndex <
+        selectedArchiveScenes.length - 1
+    ) {
+
+        const nextDate =
+            new Date(
+                selectedArchiveScenes[
+                    targetIndex + 1
+                ].date
+            );
+
+        if (newDate >= nextDate) {
+
+            document.getElementById(
+                "satelliteSearchStatus"
+            ).textContent =
+                `❌ T${targetIndex + 1} must occur before T${targetIndex + 2}.`;
+
+            return;
+        }
+    }
+
+
+    const oldScene =
+        selectedArchiveScenes[
+            targetIndex
+        ];
+
+
+    selectedArchiveScenes[
+        targetIndex
+    ] = {
+
+        ...scene,
+
+        temporal_label:
+            oldScene.temporal_label,
+
+        selection_reason:
+            "Analyst-selected observation"
+    };
+
+
+    archiveModifyMode =
+        false;
+
+    modifyTargetIndex =
+        null;
+
+
+    renderAutoSelectedScenes(
+        selectedArchiveScenes
+    );
+
+
+    const acceptButton =
+        document.getElementById(
+            "acceptAutoSelection"
+        );
+
+    if (acceptButton) {
+
+        acceptButton.disabled =
+            false;
+
+        acceptButton.textContent =
+            "ACCEPT SEQUENCE";
+    }
+
+
+    const status =
+        document.getElementById(
+            "satelliteSearchStatus"
+        );
+
+    if (status) {
+
+        status.textContent =
+            `${oldScene.temporal_label} replaced with ${scene.date}. Review the sequence and accept when ready.`;
+    }
+}
 
 // =====================================================
 // LOCATION MODE (map / manual / unknown)
@@ -1301,6 +5471,10 @@ function createLocationPickerMap() {
     addGeoTrustBasemap(
         locationPickerMap
     );
+
+    addMapPlaceLabels(
+    locationPickerMap
+  );
 
     locationPickerMap.on(
         "click",
@@ -2837,6 +7011,254 @@ function initializeAnalysisMap() {
     );
 }
 
+// =====================================================
+// SEARCH LOCATION ON GLOBE
+// =====================================================
+
+async function searchGlobeLocation() {
+
+    const input =
+        document.getElementById(
+            "globeSearchInput"
+        );
+
+    const button =
+        document.getElementById(
+            "globeSearchButton"
+        );
+
+    const status =
+        document.getElementById(
+            "globeSearchStatus"
+        );
+
+
+    const query =
+        input?.value.trim();
+
+
+    if (!query) {
+
+        if (status) {
+            status.textContent =
+                "Enter a city, state or country.";
+        }
+
+        return;
+    }
+
+
+    try {
+
+        if (button) {
+
+            button.disabled = true;
+
+            button.textContent =
+                "SEARCHING...";
+        }
+
+
+        if (status) {
+
+            status.textContent =
+                `Searching for "${query}"...`;
+        }
+
+
+        const url =
+            "https://nominatim.openstreetmap.org/search" +
+            "?format=jsonv2" +
+            "&limit=1" +
+            "&addressdetails=1" +
+            `&q=${encodeURIComponent(query)}`;
+
+
+        const response =
+            await fetch(url);
+
+
+        if (!response.ok) {
+
+            throw new Error(
+                "Location search failed."
+            );
+        }
+
+
+        const results =
+            await response.json();
+
+
+        if (
+            !Array.isArray(results) ||
+            results.length === 0
+        ) {
+
+            throw new Error(
+                `No location found for "${query}".`
+            );
+        }
+
+
+        const result =
+            results[0];
+
+
+        const latitude =
+            Number(result.lat);
+
+        const longitude =
+            Number(result.lon);
+
+
+        if (
+            !Number.isFinite(latitude) ||
+            !Number.isFinite(longitude)
+        ) {
+
+            throw new Error(
+                "Invalid coordinates returned."
+            );
+        }
+
+
+        globeSelectedLocation = {
+            latitude,
+            longitude
+        };
+
+
+        // -----------------------------------------
+        // MOVE GLOBE
+        // -----------------------------------------
+
+        geoTrustGlobe?.flyTo({
+
+            center: [
+                longitude,
+                latitude
+            ],
+
+            zoom: 8,
+
+            duration: 2200,
+
+            essential: true
+        });
+
+
+        // -----------------------------------------
+        // UPDATE MARKER
+        // -----------------------------------------
+
+        if (globeMarker) {
+            globeMarker.remove();
+        }
+
+
+        globeMarker =
+            new maplibregl.Marker({
+                color: "#43cbea"
+            })
+            .setLngLat([
+                longitude,
+                latitude
+            ])
+            .addTo(
+                geoTrustGlobe
+            );
+
+
+        // -----------------------------------------
+        // UPDATE READOUT
+        // -----------------------------------------
+
+        const latitudeElement =
+            document.getElementById(
+                "globeLatitude"
+            );
+
+        const longitudeElement =
+            document.getElementById(
+                "globeLongitude"
+            );
+
+        const locationElement =
+            document.getElementById(
+                "globeLocationName"
+            );
+
+
+        if (latitudeElement) {
+
+            latitudeElement.textContent =
+                latitude.toFixed(6);
+        }
+
+
+        if (longitudeElement) {
+
+            longitudeElement.textContent =
+                longitude.toFixed(6);
+        }
+
+
+        if (locationElement) {
+
+            locationElement.textContent =
+                result.display_name ||
+                query;
+        }
+
+
+        const useButton =
+            document.getElementById(
+                "useGlobeLocationButton"
+            );
+
+
+        if (useButton) {
+
+            useButton.disabled =
+                false;
+        }
+
+
+        if (status) {
+
+            status.textContent =
+                `Found: ${result.display_name || query}`;
+        }
+
+    }
+    catch (error) {
+
+        console.error(
+            "Globe location search error:",
+            error
+        );
+
+
+        if (status) {
+
+            status.textContent =
+                `❌ ${error.message}`;
+        }
+
+    }
+    finally {
+
+        if (button) {
+
+            button.disabled =
+                false;
+
+            button.textContent =
+                "SEARCH LOCATION";
+        }
+    }
+}
 
 // =====================================================
 // SAVED ANALYSES
@@ -3933,6 +8355,18 @@ if (analyzeButton) {
         };
 }
 
+// =====================================================
+// KEEP GLOBE RESPONSIVE
+// =====================================================
+
+window.addEventListener(
+    "resize",
+    () => {
+
+        resizeGeoTrustGlobe();
+
+    }
+);
 
 // =====================================================
 // INITIALIZATION
@@ -3953,6 +8387,8 @@ document.addEventListener(
 
 
         // Location mode + picker
+        initializeArchiveMap();
+        initializeGeoTrustGlobe();
 
         initializeLocationModeToggle();
 
@@ -3977,3 +8413,132 @@ document.addEventListener(
         );
     }
 );
+async function submitAnalystReview(decision) {
+
+    const reviewStatus =
+        document.getElementById("reviewStatus");
+
+    const analystNote =
+        document.getElementById("analystNote");
+
+    if (!currentAnalysisId) {
+
+        reviewStatus.textContent =
+            "Run an analysis before submitting a review.";
+
+        reviewStatus.className =
+            "analyst-review-status rejected";
+
+        return;
+    }
+
+    const note = analystNote
+        ? analystNote.value.trim()
+        : "";
+
+    try {
+
+        reviewStatus.textContent =
+            "Saving analyst decision...";
+
+        reviewStatus.className =
+            "analyst-review-status";
+
+        const response = await fetch(
+            `http://127.0.0.1:8000/analysis/${currentAnalysisId}/review`,
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+                    decision: decision,
+                    note: note
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+
+            throw new Error(
+                data.detail ||
+                "Could not save analyst review."
+            );
+        }
+
+        if (decision === "CONFIRMED") {
+
+            reviewStatus.textContent =
+                "✓ Change confirmed. Decision saved to audit trail.";
+
+            reviewStatus.className =
+                "analyst-review-status confirmed";
+
+        } else {
+
+            reviewStatus.textContent =
+                "✕ Change rejected. Decision saved to audit trail.";
+
+            reviewStatus.className =
+                "analyst-review-status rejected";
+        }
+
+        console.log(
+            "Analyst review saved:",
+            data
+        );
+
+    } catch (error) {
+
+        console.error(
+            "Review error:",
+            error
+        );
+
+        reviewStatus.textContent =
+            "Error saving analyst review: " +
+            error.message;
+
+        reviewStatus.className =
+            "analyst-review-status rejected";
+    }
+}
+
+const confirmButton =
+    document.getElementById("confirmChange");
+
+const rejectButton =
+    document.getElementById("rejectChange");
+
+
+if (confirmButton) {
+
+    confirmButton.addEventListener(
+        "click",
+        function () {
+
+            submitAnalystReview(
+                "CONFIRMED"
+            );
+        }
+    );
+}
+
+
+if (rejectButton) {
+
+    rejectButton.addEventListener(
+        "click",
+        function () {
+
+            submitAnalystReview(
+                "REJECTED"
+            );
+        }
+    );
+}
+
